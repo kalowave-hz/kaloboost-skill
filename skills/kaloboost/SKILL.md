@@ -465,6 +465,27 @@ don't mix them in one comparison).
 - Get pushed instead of polling: `boost webhook create --url https://... --shop S` (dry run → `--yes`);
   store the one-time `secret`. Missed events: `boost webhook replay <endpoint_id> --from 24h`
 
+## Email outreach (company-scoped, no `--shop`)
+
+Email outreach is scoped to the **company** (no TikTok `--shop` required) and reaches creators across `TIKTOK` (requires `--region`), `YOUTUBE`, and `INSTAGRAM`. Capabilities: `mail_outreach` (reads, attachments, templates, tasks) and `mail_sender_write` (verify / bind / update / unbind sender accounts).
+
+- **Senders (`boost mail-sender`, alias `mail-senders`)**:
+  - `providers` / `list` / `get <id>` / `running-tasks <id>` — inspect supported providers, company quota (`used_count / email_count_limit`), daily limits, and active tasks before unbinding.
+  - `verify` / `bind` / `update <id>` / `unbind <id>` — `[write, --yes]`; rate-limited to 5 / 60s; never send `Idempotency-Key`. Dry-run previews always redact `--secret` to `<redacted>` — never log or echo SMTP passwords/app codes. Always check `running-tasks` before unbinding.
+- **Attachments (`boost mail-attachment`, alias `mail-attachments`)**:
+  - `upload <path> --kind FILE|IMAGE` — multipart upload (`FILE` ≤ 25 MB; `IMAGE` ≤ 10 MB for inline body images).
+  - `download-url <id>` — returns a 5-minute signed JSON `download_url` + `expires_at`.
+  - `delete <id>` — `[write, --yes]`; fails with 409 `RESOURCE_VERSION_CONFLICT` if referenced by a template or task.
+- **Templates (`boost mail-template`, alias `mail-templates`)**:
+  - `list` / `get <id>` (returns both `body_html` and `body_slate` + optimistic `version`).
+  - `create` / `update <id> --version N` / `delete <id>` — `[write, --yes]`. Provide **exactly one** of `--body-text`, `--body-html` (strict safe whitelist; scripts/events/external `<img>` rejected with 422), or `--body-slate` (JSON array). Only `${handle}` variable is supported.
+- **Tasks (`boost mail-task`, alias `mail-tasks`)**:
+  - `precheck` — verify creator email eligibility (`NO_EMAIL`, `INVALID_EMAIL`, `DUPLICATE_EMAIL`, `CREATOR_NOT_FOUND`) and sender remaining daily quota.
+  - `preview` — render `${handle}` subject and HTML for one creator before sending.
+  - `create` — `[write, --yes]`; requires `--idempotency-key` (printed by dry run), returns `202 Accepted` (`outreach_task_id`, `total_count`). Currently supports 1 sender and 1 platform group per task; supports `--scheduled-time` and daily send window (`--start-time`, `--end-time`, `--timezone`).
+  - `list` / `get <id>` (includes raw `MailRecordState` `state_counts`) / `recipients <id>` (includes `recipient_email`, `state`, `error_code`) / `content <id> --record <mail_record_id>` (actual sent email).
+  - `pause <id>` / `resume <id>` / `cancel <id>` — `[write, --yes]`; invalid transitions answer 409 `RESOURCE_VERSION_CONFLICT`.
+
 ## Reading the data right
 
 - **Creator GMV**: `gmv` is exact for only ~2–5% of creators; `"0"` or null means *unknown*, not

@@ -21,10 +21,14 @@ TOOLS = {
 # model read arbitrary local files, and positional `ids` already covers its use.
 HIDDEN_FLAGS = {"json", "file"}
 # Commands that change state upstream. Those with --yes return a dry run until yes=true.
-WRITES = {c.path for c in COMMANDS if c.flag("--yes") or c.flag("--idempotency-key")} | {"outreach upload-image", "shop-auth create"}
+WRITES = {c.path for c in COMMANDS if c.flag("--yes") or c.flag("--idempotency-key")} | {
+    "outreach upload-image", "shop-auth create", "mail-attachment upload",
+}
 DESTRUCTIVE = {
     "outreach cancel", "webhook update", "webhook rotate-secret", "sample review",
     "open-collab settings set", "open-collab sample-rule set", "open-collab add", "open-collab remove",
+    "mail-sender bind", "mail-sender update", "mail-sender unbind",
+    "mail-attachment delete", "mail-template delete", "mail-task create", "mail-task cancel",
 }
 
 

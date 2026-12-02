@@ -4,7 +4,7 @@ Agent skill for [Kaloboost](https://www.kaloboost.com) — a TikTok Shop seller'
 
 The skill bundles a zero-dependency CLI (`boost`, Python 3.11+ stdlib only). Installing the skill is all it takes: the agent runs the CLI straight from the skill directory. It covers every endpoint of the Kaloboost OpenAPI v1.
 
-Write commands (`outreach create/create-template/cancel`, `chat send`, `sample review`, `webhook create/update/rotate-secret/test/replay`, `open-collab settings set` / `sample-rule set` / `add` / `remove`) only print the request until you add `--yes`.
+Write commands (`outreach create/create-template/cancel`, `mail-sender verify/bind/update/unbind`, `mail-attachment delete`, `mail-template create/update/delete`, `mail-task create/pause/resume/cancel`, `chat send`, `sample review`, `webhook create/update/rotate-secret/test/replay`, `open-collab settings set` / `sample-rule set` / `add` / `remove`) only print the request until you add `--yes`.
 
 ## Install
 
@@ -67,6 +67,12 @@ Output is token-efficient TOON; add `--json` for raw JSON. Lists are cursor-page
 | `boost outreach products` / `upload-image` | Products usable in DMs / invitations, image upload for DM images |
 | `boost outreach create` / `cancel` | Send a DM / target invitation (content inline or from a template), stop unsent parts (`--yes`) |
 | `boost outreach create-template` | Save a DM / invitation template in Kaloboost (`--yes`) |
+| `boost mail-sender providers` / `list` / `get` / `running-tasks` | Company email sender accounts, quota, and in-flight tasks (no `--shop`) |
+| `boost mail-sender verify` / `bind` / `update` / `unbind` | Verify, bind, edit, or unbind SMTP sender accounts (`--yes`, secret redacted in dry run) |
+| `boost mail-attachment upload` / `download-url` / `delete` | Upload email FILE (≤25 MB) / IMAGE (≤10 MB), get 5m signed download URL, delete (`--yes`) |
+| `boost mail-template list` / `get` / `create` / `update` / `delete` | Company email templates (`body_text` / `body_html` / `body_slate`, optimistic version lock) |
+| `boost mail-task precheck` / `preview` / `create` | Email outreach precheck, `${handle}` preview, create multi-platform task (`--yes`, idempotent) |
+| `boost mail-task list` / `get` / `recipients` / `content` / `pause` / `resume` / `cancel` | Email tasks, per-recipient status & `recipient_email`, actual sent email, lifecycle control |
 | `boost chat list` / `counts` / `open` / `messages` | Creator chat conversations, unread counts, message history |
 | `boost chat send` / `upload-image` | Reply with text, image, product / invitation / sample cards (`--yes` to send) |
 | `boost chat read` / `status` | Mark conversations read, star / unstar / archive |

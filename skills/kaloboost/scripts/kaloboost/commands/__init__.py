@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from ..core import Command
 from . import (
-    account, attribution, campaign, chat, collab, content, creator, event, meta, order, outreach, resolve_job, sample,
+    account, attribution, campaign, chat, collab, content, creator, event, mail, meta, order, outreach, resolve_job, sample,
     shop_analytics, shop_auth, shop_order, shop_promotion, webhook,
 )
 
 COMMANDS: list[Command] = []
 for _mod in (
-    account, creator, resolve_job, outreach, chat, collab, sample, content, order, shop_order, shop_auth, shop_promotion, campaign, shop_analytics, attribution,
+    account, creator, resolve_job, outreach, mail, chat, collab, sample, content, order, shop_order, shop_auth, shop_promotion, campaign, shop_analytics, attribution,
     event, webhook, meta,
 ):
     COMMANDS.extend(_mod.COMMANDS)
@@ -18,6 +18,9 @@ for _mod in (
 # noun -> default subcommand when invoked bare (content first: `boost sample` == list)
 DEFAULT_SUB = {
     "outreach": "list",
+    "mail-sender": "list",
+    "mail-template": "list",
+    "mail-task": "list",
     "chat": "list",
     "collab": "list",
     "sample": "list",
@@ -55,4 +58,8 @@ ALIASES = {
     "attributions": "attribution",
     "events": "event",
     "webhooks": "webhook",
+    "mail-senders": "mail-sender",
+    "mail-attachments": "mail-attachment",
+    "mail-templates": "mail-template",
+    "mail-tasks": "mail-task",
 }
