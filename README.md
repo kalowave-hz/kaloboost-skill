@@ -69,7 +69,7 @@ Output is token-efficient TOON; add `--json` for raw JSON. Lists are cursor-page
 | `boost outreach create-template` | Save a DM / invitation template in Kaloboost (`--yes`) |
 | `boost mail-sender providers` / `list` / `get` / `running-tasks` | Company email sender accounts, quota, and in-flight tasks (no `--shop`) |
 | `boost mail-sender verify` / `bind` / `update` / `unbind` | Verify, bind, edit, or unbind SMTP sender accounts (`--yes`, secret redacted in dry run) |
-| `boost mail-attachment upload` / `download-url` / `delete` | Upload email FILE (≤25 MB) / IMAGE (≤10 MB), get 5m signed download URL, delete (`--yes`) |
+| `boost mail-attachment upload` / `download-url` / `delete` | Upload email FILE / IMAGE (≤10 MB via public gateway), get 5m signed download URL, delete (`--yes`) |
 | `boost mail-template list` / `get` / `create` / `update` / `delete` | Company email templates (`body_text` / `body_html` / `body_slate`, optimistic version lock) |
 | `boost mail-task precheck` / `preview` / `create` | Email outreach precheck, `${handle}` preview, create multi-platform task (`--yes`, idempotent) |
 | `boost mail-task list` / `get` / `recipients` / `content` / `pause` / `resume` / `cancel` | Email tasks, per-recipient status & `recipient_email`, actual sent email, lifecycle control |

@@ -473,7 +473,7 @@ Email outreach is scoped to the **company** (no TikTok `--shop` required) and re
   - `providers` / `list` / `get <id>` / `running-tasks <id>` — inspect supported providers, company quota (`used_count / email_count_limit`), daily limits, and active tasks before unbinding.
   - `verify` / `bind` / `update <id>` / `unbind <id>` — `[write, --yes]`; rate-limited to 5 / 60s; never send `Idempotency-Key`. Dry-run previews always redact `--secret` to `<redacted>` — never log or echo SMTP passwords/app codes. Always check `running-tasks` before unbinding.
 - **Attachments (`boost mail-attachment`, alias `mail-attachments`)**:
-  - `upload <path> --kind FILE|IMAGE` — multipart upload (`FILE` ≤ 25 MB; `IMAGE` ≤ 10 MB for inline body images).
+  - `upload <path> --kind FILE|IMAGE` — multipart upload (currently max **10 MB** per request via the public gateway for both `FILE` and inline `IMAGE`).
   - `download-url <id>` — returns a 5-minute signed JSON `download_url` + `expires_at`.
   - `delete <id>` — `[write, --yes]`; fails with 409 `RESOURCE_VERSION_CONFLICT` if referenced by a template or task.
 - **Templates (`boost mail-template`, alias `mail-templates`)**:
