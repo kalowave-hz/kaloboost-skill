@@ -52,6 +52,11 @@ def test_mail_attachment_and_template_flows(env, capsys, tmp_path):
     assert main(["mail-attachment", "upload", str(f), "--kind", "FILE", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["attachment_id"] == "att_1"
 
+    big = tmp_path / "too_big.pdf"
+    big.write_bytes(b"x" * 10_000_001)
+    assert main(["mail-attachment", "upload", str(big), "--kind", "FILE"]) == 2
+    capsys.readouterr()
+
     env.responses["/mail-attachments/att_1/download-url"] = {"data": {
         "download_url": "https://oss.example.com/signed", "expires_at": "2026-12-02T08:05:00Z",
     }}

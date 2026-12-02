@@ -37,7 +37,7 @@ COMMAND_TABLE = [
     ("boost outreach cancel <task_id>", "stop what is not sent yet [write, --yes]"),
     ("boost mail-sender providers|list|get|running-tasks", "company email senders, quota, and in-flight tasks (no --shop)"),
     ("boost mail-sender verify|bind|update|unbind", "verify / bind / edit / unbind SMTP email sender [write, --yes]"),
-    ("boost mail-attachment upload|download-url|delete", "upload email FILE (<=25MB) / IMAGE (<=10MB), signed URL, delete"),
+    ("boost mail-attachment upload|download-url|delete", "upload email FILE/IMAGE (<=10MB via gateway), signed URL, delete"),
     ("boost mail-template list|get|create|update|delete", "company email templates (body_text / body_html / body_slate)"),
     ("boost mail-task precheck|preview|create", "email outreach precheck, ${handle} preview, create task [write, --yes]"),
     ("boost mail-task list|get|recipients|content|pause|resume|cancel", "email tasks, recipient_email status, sent content, pause/resume/cancel"),

@@ -16,7 +16,7 @@ PLATFORMS = ("TIKTOK", "YOUTUBE", "INSTAGRAM")
 ATT_KINDS = ("FILE", "IMAGE")
 TASK_STATUSES = ("INIT", "QUEUING", "PENDING", "DOING", "PAUSE", "COMPLETED", "CANCELED")
 RECORD_STATES = ("PENDING", "SUBMITTED", "SENT", "BOUNCED", "FAILED", "UNCERTAIN", "CANCELLED", "EXPIRED")
-MAX_FILE_BYTES = 25_000_000
+MAX_FILE_BYTES = 10_000_000
 MAX_IMAGE_BYTES = 10_000_000
 
 
@@ -663,7 +663,7 @@ COMMANDS = [
     ),
     # --- Mail Attachments ---
     Command(
-        path="mail-attachment upload", summary="Upload an email FILE (<=25MB) or inline body IMAGE (<=10MB)",
+        path="mail-attachment upload", summary="Upload an email FILE (<=10MB) or inline body IMAGE (<=10MB)",
         handler=attachment_upload, positional="path", pos_min=1, pos_max=1,
         flags=[
             Flag("--kind", "FILE (attachment) or IMAGE (inline body image)", choices=ATT_KINDS, default="FILE"),
