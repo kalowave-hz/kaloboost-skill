@@ -11,7 +11,7 @@ from kaloboost.cli import main
 
 def test_mail_sender_reads_and_redacted_dry_run(env, capsys):
     env.responses["/mail-providers"] = {"data": {"providers": [
-        {"code": "gmail_smtp", "name": "Gmail", "custom_server": False, "default_delay_min_sec": 30, "default_delay_max_sec": 60, "guide_url": "https://example.com"}
+        {"provider_code": "gmail_smtp", "display_name": "Gmail", "daily_limit_default": 200, "delay_default_min_sec": 30, "delay_default_max_sec": 60, "guide_url": "https://example.com"}
     ]}}
     assert main(["mail-sender", "providers"]) == 0
     assert "gmail_smtp" in capsys.readouterr().out

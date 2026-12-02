@@ -162,7 +162,7 @@ def sender_providers(cfg, opts, args):
         common.dump_json(data)
         return 0
     rows = data.get("providers") or []
-    render.emit_table("mail_providers", rows, ["code", "name", "custom_server", "default_delay_min_sec", "default_delay_max_sec", "guide_url"])
+    render.emit_table("mail_providers", rows, ["provider_code", "display_name", "daily_limit_default", "delay_default_min_sec", "delay_default_max_sec", "guide_url"])
     return 0
 
 
