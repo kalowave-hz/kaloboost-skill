@@ -77,6 +77,95 @@ def test_invite_group_reads_and_merge_lifecycle(env, capsys):
     assert json.loads(capsys.readouterr().out)["status"] == "CANCELED"
 
 
+
+def test_invite_lists_default_text_output(env, capsys):
+    """The default (non --json) path of all three list commands must render, not crash."""
+    env.responses["/invitation-groups"] = page([
+        {"invite_id": "inv-1", "name": "Autumn", "status": "ON_GOING", "can_merge": True,
+         "creator_count": 10, "product_count": 1, "creator_added_count": 2,
+         "creator_posted_count": 1, "end_time": "2026-12-31T00:00:00Z"}
+    ], cursor="c2")
+    assert main(["invite-group", "list", "--shop", "S1"]) == 0
+    out = capsys.readouterr().out
+    assert "inv-1" in out and "--cursor c2" in out
+
+    env.responses["/invitation-group-merges"] = page([
+        {"merge_task_id": "mt-1", "status": "COMPLETED", "result_status": "SUCCESS",
+         "execution_progress": 100.0, "target_invite_id": "inv-1", "target_name": "Autumn_Merger",
+         "added_creator_count": 5, "skipped_creator_count": 1, "created_at": "2026-12-03T00:00:00Z"}
+    ])
+    assert main(["invite-merge", "--shop", "S1"]) == 0  # bare noun defaults to list
+    assert "mt-1" in capsys.readouterr().out
+
+    env.responses["/invitation-group-merges/mt-1/skipped-creators"] = page([
+        {"creator_oecuid": "oec-1", "handle": "alice", "status": "CONFLICT",
+         "conflict_invite_id": "inv-9", "conflict_invite_name": "Other"}
+    ])
+    assert main(["invite-merge", "skipped", "mt-1", "--shop", "S1"]) == 0
+    assert "alice" in capsys.readouterr().out
+
+    # Empty pages render an empty-state, not a crash
+    env.responses["/invitation-groups"] = page([])
+    assert main(["invite-group", "list", "--shop", "S1"]) == 0
+    capsys.readouterr()
+    env.responses["/invitation-group-merges"] = page([])
+    assert main(["invite-merge", "list", "--shop", "S1"]) == 0
+    capsys.readouterr()
+    env.responses["/invitation-group-merges/mt-1/skipped-creators"] = page([])
+    assert main(["invite-merge", "skipped", "mt-1", "--shop", "S1"]) == 0
+    capsys.readouterr()
+
+
+def test_invite_lists_json_cursor_shape(env, capsys):
+    """JSON output keeps next_cursor at the top level like every other paginated command."""
+    env.responses["/invitation-groups"] = page([{"invite_id": "inv-1"}], cursor="c9")
+    assert main(["invite-group", "list", "--shop", "S1", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["next_cursor"] == "c9" and "page" not in payload
+
+    env.responses["/invitation-group-merges"] = page([{"merge_task_id": "mt-1"}], cursor="c8")
+    assert main(["invite-merge", "list", "--shop", "S1", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["next_cursor"] == "c8" and "page" not in payload
+
+    env.responses["/invitation-group-merges/mt-1/skipped-creators"] = page([{"handle": "alice"}], cursor="c7")
+    assert main(["invite-merge", "skipped", "mt-1", "--shop", "S1", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["next_cursor"] == "c7" and "page" not in payload
+
+
+def test_invite_ids_are_url_encoded(env, capsys):
+    """IDs with path/query-breaking characters must be percent-encoded in the URL."""
+    tricky = "inv/1?x#y"
+    quoted = "inv%2F1%3Fx%23y"
+    env.responses[f"/invitation-groups/{quoted}"] = {"data": {"invite_id": tricky}}
+    assert main(["invite-group", "get", tricky, "--shop", "S1", "--json"]) == 0
+    capsys.readouterr()
+    assert env.requests[-1][1] == f"/invitation-groups/{quoted}"
+
+    env.responses[f"/invitation-group-merges/{quoted}"] = {"data": {"merge_task_id": tricky, "records": []}}
+    assert main(["invite-merge", "get", tricky, "--shop", "S1", "--json"]) == 0
+    capsys.readouterr()
+    assert env.requests[-1][1] == f"/invitation-group-merges/{quoted}"
+
+    env.responses[f"/invitation-group-merges/{quoted}:cancel"] = {"data": {"merge_task_id": tricky, "status": "CANCELED"}}
+    assert main(["invite-merge", "cancel", tricky, "--shop", "S1", "--yes", "--json"]) == 0
+    capsys.readouterr()
+    assert env.requests[-1][1] == f"/invitation-group-merges/{quoted}:cancel"
+
+
+def test_invite_merge_precheck_comma_separated_single_argument(env, capsys):
+    """`precheck inv-1,inv-2` is two groups after comma-splitting and must pass validation."""
+    env.responses["/invitation-group-merges:precheck"] = {"data": {"can_merge": True}}
+    assert main(["invite-merge", "precheck", "inv-1,inv-2", "--shop", "S1", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["can_merge"] is True
+    _, _, _, _, body = env.requests[-1]
+    assert body["invite_ids"] == ["inv-1", "inv-2"]
+
+    # A single unique id is still rejected
+    assert main(["invite-merge", "precheck", "inv-1", "--shop", "S1"]) == 2
+    capsys.readouterr()
+
 def test_invite_merge_validation(env, capsys):
     assert main(["invite-merge", "create", "inv-1", "--target", "inv-1", "--shop", "S1"]) == 2
     capsys.readouterr()

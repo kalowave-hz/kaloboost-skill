@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import urllib.parse
+
 from .. import api, render
 from ..core import Command, Flag
 from ..errors import UsageError
@@ -10,6 +12,10 @@ from . import common
 GROUP_STATUSES = ("ALL", "ON_GOING", "EXPIRING", "CANCELING", "COMPLETED")
 MERGE_STATUSES = ("INIT", "DOING", "COMPLETED", "CANCELED")
 SKIPPED_STATUSES = ("CONFLICT", "ALREADY_IN_GROUP", "SKIPPED_GROUP_FULL", "UNAVAILABLE", "MOVED_INVALID")
+
+
+def _q(value: str) -> str:
+    return urllib.parse.quote(value, safe="")
 
 
 def _operator_flag() -> Flag:
@@ -28,12 +34,20 @@ def group_list(cfg, opts, args) -> int:
         params["product_ids"] = ",".join(products)
     rows, cursor, pages = common.fetch_pages(cfg, "/invitation-groups", params, opts)
     if opts.get("json"):
-        common.dump_json({"data": rows, "page": {"next_cursor": cursor}})
+        common.dump_json({"data": rows, "next_cursor": cursor})
+        return 0
+    base = common.again(
+        "invite-group list",
+        *common.flag_pairs(shop=shop_id, status=opts.get("status"), name=opts.get("name"), limit=opts.get("limit")),
+        *[x for p in products for x in ("--product", p)],
+    )
+    if not rows:
+        render.emit_empty("invitation_groups", f"shop {shop_id}", common.page_hints(rows, cursor, pages, base, opts, []))
         return 0
     table = [
         {
             "invite_id": r.get("invite_id"),
-            "name": r.get("name"),
+            "name": render.clip(r.get("name")),
             "status": r.get("status"),
             "can_merge": r.get("can_merge"),
             "creators": r.get("creator_count"),
@@ -44,23 +58,19 @@ def group_list(cfg, opts, args) -> int:
         }
         for r in rows
     ]
-    base = common.again(
-        "invite-group list",
-        *common.flag_pairs(shop=shop_id, status=opts.get("status"), name=opts.get("name"), limit=opts.get("limit")),
-        *[x for p in products for x in ("--product", p)],
-    )
-    render.emit_list(
-        "invitation_groups",
-        table,
+    render.emit_table(
+        "invitation_groups", table,
         ["invite_id", "name", "status", "can_merge", "creators", "products", "added", "posted", "end_time"],
-        common.page_hints(rows, cursor, pages, base, opts),
     )
+    render.emit_help(common.page_hints(rows, cursor, pages, base, opts, [
+        "can_merge=false: already in another merge or not in a mergeable status — `boost invite-group get <id> --shop %s`" % shop_id,
+    ]))
     return 0
 
 
 def group_get(cfg, opts, args) -> int:
     shop_id = common.shop(cfg, opts)
-    env = api.request(cfg, "GET", f"/invitation-groups/{args[0]}", params={"shop_id": shop_id})
+    env = api.request(cfg, "GET", f"/invitation-groups/{_q(args[0])}", params={"shop_id": shop_id})
     data = env.get("data") or {}
     if opts.get("json"):
         common.dump_json(data)
@@ -117,7 +127,14 @@ def merge_list(cfg, opts, args) -> int:
         params["status"] = opts["status"]
     rows, cursor, pages = common.fetch_pages(cfg, "/invitation-group-merges", params, opts)
     if opts.get("json"):
-        common.dump_json({"data": rows, "page": {"next_cursor": cursor}})
+        common.dump_json({"data": rows, "next_cursor": cursor})
+        return 0
+    base = common.again(
+        "invite-merge list",
+        *common.flag_pairs(shop=shop_id, status=opts.get("status"), limit=opts.get("limit")),
+    )
+    if not rows:
+        render.emit_empty("invite_merge_tasks", f"shop {shop_id}", common.page_hints(rows, cursor, pages, base, opts, []))
         return 0
     table = [
         {
@@ -126,29 +143,26 @@ def merge_list(cfg, opts, args) -> int:
             "result": r.get("result_status"),
             "progress": r.get("execution_progress"),
             "target_invite_id": r.get("target_invite_id"),
-            "target_name": r.get("target_name"),
+            "target_name": render.clip(r.get("target_name")),
             "added": r.get("added_creator_count"),
             "skipped": r.get("skipped_creator_count"),
             "created_at": r.get("created_at"),
         }
         for r in rows
     ]
-    base = common.again(
-        "invite-merge list",
-        *common.flag_pairs(shop=shop_id, status=opts.get("status"), limit=opts.get("limit")),
-    )
-    render.emit_list(
-        "invite_merge_tasks",
-        table,
+    render.emit_table(
+        "invite_merge_tasks", table,
         ["merge_task_id", "status", "result", "progress", "target_invite_id", "target_name", "added", "skipped", "created_at"],
-        common.page_hints(rows, cursor, pages, base, opts),
     )
+    render.emit_help(common.page_hints(rows, cursor, pages, base, opts, [
+        "Progress and per-group outcomes: `boost invite-merge get <merge_task_id> --shop %s`" % shop_id,
+    ]))
     return 0
 
 
 def merge_get(cfg, opts, args) -> int:
     shop_id = common.shop(cfg, opts)
-    env = api.request(cfg, "GET", f"/invitation-group-merges/{args[0]}", params={"shop_id": shop_id})
+    env = api.request(cfg, "GET", f"/invitation-group-merges/{_q(args[0])}", params={"shop_id": shop_id})
     data = env.get("data") or {}
     if opts.get("json"):
         common.dump_json(data)
@@ -162,9 +176,20 @@ def merge_skipped(cfg, opts, args) -> int:
     params: dict = {"shop_id": shop_id}
     if opts.get("status"):
         params["status"] = opts["status"]
-    rows, cursor, pages = common.fetch_pages(cfg, f"/invitation-group-merges/{args[0]}/skipped-creators", params, opts)
+    rows, cursor, pages = common.fetch_pages(cfg, f"/invitation-group-merges/{_q(args[0])}/skipped-creators", params, opts)
     if opts.get("json"):
-        common.dump_json({"data": rows, "page": {"next_cursor": cursor}})
+        common.dump_json({"data": rows, "next_cursor": cursor})
+        return 0
+    base = common.again(
+        "invite-merge skipped",
+        args[0],
+        *common.flag_pairs(shop=shop_id, status=opts.get("status"), limit=opts.get("limit")),
+    )
+    if not rows:
+        render.emit_empty(
+            "invite_merge_skipped_creators", f"merge task {args[0]}",
+            common.page_hints(rows, cursor, pages, base, opts, []),
+        )
         return 0
     table = [
         {
@@ -172,21 +197,15 @@ def merge_skipped(cfg, opts, args) -> int:
             "handle": r.get("handle"),
             "status": r.get("status"),
             "conflict_invite_id": r.get("conflict_invite_id"),
-            "conflict_invite_name": r.get("conflict_invite_name"),
+            "conflict_invite_name": render.clip(r.get("conflict_invite_name")),
         }
         for r in rows
     ]
-    base = common.again(
-        "invite-merge skipped",
-        args[0],
-        *common.flag_pairs(shop=shop_id, status=opts.get("status"), limit=opts.get("limit")),
-    )
-    render.emit_list(
-        "invite_merge_skipped_creators",
-        table,
+    render.emit_table(
+        "invite_merge_skipped_creators", table,
         ["creator_oecuid", "handle", "status", "conflict_invite_id", "conflict_invite_name"],
-        common.page_hints(rows, cursor, pages, base, opts),
     )
+    render.emit_help(common.page_hints(rows, cursor, pages, base, opts, []))
     return 0
 
 
@@ -196,7 +215,7 @@ def merge_cancel(cfg, opts, args) -> int:
     if opts.get("operator"):
         params["operator_account"] = opts["operator"].strip()
     env = common.send(
-        cfg, opts, "POST", f"/invitation-group-merges/{args[0]}:cancel",
+        cfg, opts, "POST", f"/invitation-group-merges/{_q(args[0])}:cancel",
         params=params, idempotent=False, confirm_flags="--yes",
     )
     if env is None:
@@ -236,7 +255,7 @@ COMMANDS = [
         summary="Precheck deduplicated creator count, limit, and mergeability for 2+ invitation groups",
         handler=merge_precheck,
         positional="invite_id",
-        pos_min=2,
+        pos_min=1,
         pos_max=100,
         flags=[common.shop_flag()],
     ),
