@@ -29,6 +29,11 @@ DESTRUCTIVE = {
     "open-collab settings set", "open-collab sample-rule set", "open-collab add", "open-collab remove",
     "mail-sender bind", "mail-sender update", "mail-sender unbind",
     "mail-attachment delete", "mail-template delete", "mail-task create", "mail-task cancel",
+    "invite-merge create", "invite-merge cancel",
+}
+# Writes that are safe to repeat verbatim: repeating them changes nothing extra.
+IDEMPOTENT = {
+    "invite-merge cancel",
 }
 
 
@@ -86,7 +91,7 @@ def create_server():
             name=name, description=description, input_schema=model.model_json_schema(),
             annotations=types.ToolAnnotations(
                 read_only_hint=not write, destructive_hint=cmd.path in DESTRUCTIVE,
-                idempotent_hint=False, open_world_hint=True,
+                idempotent_hint=cmd.path in IDEMPOTENT, open_world_hint=True,
             ),
         ))
 

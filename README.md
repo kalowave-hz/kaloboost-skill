@@ -67,6 +67,8 @@ Output is token-efficient TOON; add `--json` for raw JSON. Lists are cursor-page
 | `boost outreach products` / `upload-image` | Products usable in DMs / invitations, image upload for DM images |
 | `boost outreach create` / `cancel` | Send a DM / target invitation (content inline or from a template), stop unsent parts (`--yes`) |
 | `boost outreach create-template` | Save a DM / invitation template in Kaloboost (`--yes`) |
+| `boost invite-group list` / `get` | Targeted invitation groups of a shop (status, `can_merge`, products) |
+| `boost invite-merge precheck` / `create` / `list` / `get` / `skipped` / `cancel` | Precheck & merge invitation groups into `--target`, track per-group/skipped creators, cancel (`--yes`) |
 | `boost mail-sender providers` / `list` / `get` / `running-tasks` | Company email sender accounts, quota, and in-flight tasks (no `--shop`) |
 | `boost mail-sender verify` / `bind` / `update` / `unbind` | Verify, bind, edit, or unbind SMTP sender accounts (`--yes`, secret redacted in dry run) |
 | `boost mail-attachment upload` / `download-url` / `delete` | Upload email FILE / IMAGE (≤10 MB via public gateway), get 5m signed download URL, delete (`--yes`) |

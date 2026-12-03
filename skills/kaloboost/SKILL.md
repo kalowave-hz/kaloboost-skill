@@ -87,6 +87,10 @@ names what the account still needs) — another credential won't fix them.
 | `boost outreach create <creator_oecuid...>` | `[write]` send a DM / target invitation, content inline or from a template |
 | `boost outreach create-template` | `[write]` save a DM / invitation template in Kaloboost for reuse |
 | `boost outreach cancel <task_id>` | `[write]` stop what is not sent yet |
+| `boost invite-group list` / `get <id>` | targeted invitation groups of a shop: status, `can_merge`, creator/product counts, products |
+| `boost invite-merge precheck <id...>` | deduplicated creator count, limit, and mergeability before merging 2+ groups |
+| `boost invite-merge create <src...> --target <id>` | `[write]` merge source groups into `--target` (`_Merger` suffix) and cancel sources asynchronously |
+| `boost invite-merge list` / `get <id>` / `skipped <id>` / `cancel <id>` | merge task progress, per-group outcomes, skipped creators, idempotent cancel (`--yes`) |
 | `boost chat list` | chat conversations with creators, unread counts; --status UNREAD\|UNREPLIED\|STARRED\|ARCHIVED |
 | `boost chat counts` | how many conversations are unread / unreplied / archived |
 | `boost chat open <creator_oecuid>` | get or start the conversation with a creator → `conversation_id` (sends nothing) |
