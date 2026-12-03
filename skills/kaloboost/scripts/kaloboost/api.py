@@ -253,6 +253,12 @@ def _translate_code(status: int, err: dict, request_id: str | None, retry_after:
             text, kind="parameter",
             help_lines=["Check the id; shop data ids only exist within their own --shop, creator ids within their --region"],
         )
+    if code == "PLATFORM_REJECTED" and reason == "CREATOR_LIMIT_EXCEEDED":
+        return BoostError(
+            text, kind="parameter",
+            help_lines=["The merged group would exceed TikTok's per-group creator limit — precheck first with "
+                        "`boost invite-merge precheck <invite_id...> --shop <SHOP_ID>` and merge fewer groups at a time"],
+        )
     if code == "PLATFORM_REJECTED":
         lines = ["TikTok refused it (quota, risk control or content) — don't resend the same thing; tell the user"]
         if field == "channel_code":
@@ -293,7 +299,12 @@ def _translate_code(status: int, err: dict, request_id: str | None, retry_after:
     if code == "IDEMPOTENCY_CONFLICT":
         return BoostError(text, kind="parameter", help_lines=[_CONFLICT_HINTS.get(reason, "Use a new --idempotency-key")])
     if code == "RESOURCE_VERSION_CONFLICT":
-        return BoostError(text, kind="parameter", help_lines=["Changed meanwhile — read it again, then retry the change"])
+        if reason == "SHOP_HAS_EXECUTING_TASK":
+            hint = ("Another invitation management task is still running on this shop — only one runs at a time; "
+                    "wait for it: `boost invite-merge list --shop <SHOP_ID> --status DOING`, then retry")
+        else:
+            hint = "Changed meanwhile — read it again, then retry the change"
+        return BoostError(text, kind="parameter", help_lines=[hint])
     if code == "CHANNEL_NOT_AVAILABLE":
         if field == "shop_region" and reason == "REGION_NOT_SUPPORTED":
             hint = "Authorization links aren't available for this market — bind the shop in the Kaloboost web console"

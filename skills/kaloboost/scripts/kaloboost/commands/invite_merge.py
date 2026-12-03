@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import urllib.parse
+import uuid
 
 from .. import api, render
 from ..core import Command, Flag
@@ -121,7 +122,9 @@ def merge_create(cfg, opts, args) -> int:
     }
     if opts.get("operator"):
         body["operator_account"] = opts["operator"].strip()
-    env = common.send(cfg, opts, "POST", "/invitation-group-merges", body=body, confirm_flags="--yes")
+    key = opts.get("idempotency_key") or str(uuid.uuid4())
+    env = common.send(cfg, opts, "POST", "/invitation-group-merges", body=body, key=key,
+                      confirm_flags=f"--idempotency-key {key} --yes")
     if env is None:
         return 0
     data = env.get("data") or {}
@@ -280,7 +283,7 @@ COMMANDS = [
         pos_max=None,
         flags=[
             common.shop_flag(),
-            Flag("--target", "target invitation group ID that receives creators and stays active", metavar="INVITE_ID"),
+            Flag("--target", "REQUIRED. target invitation group ID that receives creators and stays active", metavar="INVITE_ID"),
             _operator_flag(),
             common.key_flag(),
             common.yes_flag(),

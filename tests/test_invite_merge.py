@@ -204,12 +204,37 @@ def test_invite_merge_caps_apply_to_distinct_ids(env, capsys):
     ids = [f"s{i}" for i in range(101)]
     assert main(["invite-merge", "create", *ids, "--target", "t0", "--shop", "S1"]) == 2
     capsys.readouterr()
-    # but 100 distinct plus a repeat of the target is fine
-    ok_ids = [f"s{i}" for i in range(99)] + ["t0", "s0"]
+    # exactly 100 distinct non-target sources pass even with duplicates and the target mixed in
+    ok_ids = [f"s{i}" for i in range(100)] + ["t0", "s0"]
     assert main(["invite-merge", "create", *ok_ids, "--target", "t0", "--shop", "S1", "--json"]) == 0
     dry = json.loads(capsys.readouterr().out)["dry_run"]
-    assert len(dry["body"]["source_invite_ids"]) == 99
+    assert len(dry["body"]["source_invite_ids"]) == 100
     assert "t0" not in dry["body"]["source_invite_ids"]
+
+
+def test_invite_merge_create_confirmation_hint_carries_key(capsys, env):
+    """The text dry run must tell the user to confirm with the same idempotency key it previewed."""
+    code, out = run(capsys, "invite-merge", "create", "inv-2", "--target", "inv-1", "--shop", "S1")
+    assert code == 0
+    key_line = next(ln for ln in out.splitlines() if "idempotency_key" in ln)
+    key = key_line.rsplit(None, 1)[-1]
+    assert f"--idempotency-key {key} --yes" in out
+
+
+def test_invite_merge_error_advice(capsys, env):
+    env.responses["/invitation-group-merges"] = err(
+        409, "RESOURCE_VERSION_CONFLICT", "shop_id", "SHOP_HAS_EXECUTING_TASK",
+    )
+    code, out = run(capsys, "invite-merge", "create", "inv-2", "--target", "inv-1", "--shop", "S1",
+                    "--idempotency-key", "k12345678", "--yes")
+    assert code == 1 and "invite-merge list" in out and "read it again" not in out
+
+    env.responses["/invitation-group-merges"] = err(
+        422, "PLATFORM_REJECTED", "invite_ids", "CREATOR_LIMIT_EXCEEDED",
+    )
+    code, out = run(capsys, "invite-merge", "create", "inv-2", "--target", "inv-1", "--shop", "S1",
+                    "--idempotency-key", "k12345678", "--yes")
+    assert code == 1 and "invite-merge precheck" in out and "TikTok refused" not in out
 
 def test_invite_merge_validation(env, capsys):
     assert main(["invite-merge", "create", "inv-1", "--target", "inv-1", "--shop", "S1"]) == 2
