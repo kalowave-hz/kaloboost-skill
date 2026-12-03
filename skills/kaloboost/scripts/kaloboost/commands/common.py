@@ -220,7 +220,7 @@ def send(
         return _send_once(cfg, opts, method, path, query={k: v for k, v in (params or {}).items() if v is not None},
                           body=body, confirm=confirm, confirm_flags=confirm_flags)
     key = key or opts.get("idempotency_key") or str(uuid.uuid4())
-    retry_hint = retry_hint or f"--idempotency-key {key}"
+    retry_hint = retry_hint or f"--idempotency-key {shlex.quote(key)}"
     query = {k: v for k, v in (params or {}).items() if v is not None}
     if confirm and not opts.get("yes"):
         preview: dict = {"method": method, "path": path}

@@ -23,6 +23,7 @@ class Flag:
     metavar: str | None = None
     min: int | None = None  # int bounds: exposed as MCP schema minimum/maximum
     max: int | None = None
+    required: bool = False  # CLI rejects a missing value; MCP lists the property in required
 
     @property
     def dest(self) -> str:
@@ -127,6 +128,15 @@ def parse_args(cmd: Command, tokens: list[str]) -> tuple[dict, list[str]]:
         i += 1
 
     if not opts["help"]:
+        for f in cmd.flags:
+            if not f.required:
+                continue
+            value = opts.get(f.dest)
+            missing = value is None or (f.kind == "multi" and not value) \
+                or (isinstance(value, str) and not value.strip())
+            if missing:
+                hint = [x for x in (f.help or None, f"usage: {cmd.usage()}") if x]
+                raise UsageError(f"{f.name} is required", hint)
         if len(pos) < cmd.pos_min:
             hint = [f"usage: {cmd.usage()}"]
             if cmd.examples:
@@ -151,6 +161,8 @@ def command_help(cmd: Command) -> str:
                 mv = f.metavar or ("|".join(f.choices) if f.choices else f.dest.upper())
                 head = f"  {f.name} <{mv}>"
             desc = f.help
+            if f.required:
+                desc += " (required)" if "required" not in desc.lower() else ""
             if f.default not in (None, False, []):
                 desc += f" (default {f.default})"
             lines.append(f"{head:<34} {desc}".rstrip())

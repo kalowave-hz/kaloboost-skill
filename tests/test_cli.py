@@ -731,6 +731,22 @@ def test_chat_send_is_dry_run_until_yes(capsys, env):
     assert body == {"shop_id": "s", "msg_type": "TEXT", "content": {"content": "Hello"}}
 
 
+def test_confirm_hints_shell_quote_keys_with_spaces(capsys, env):
+    """A key containing whitespace must be shell-quoted in the confirm hint, so re-running
+    the hint verbatim cannot split the key into extra positional arguments (issue #16)."""
+    # chat send
+    code, out = run(capsys, "chat", "send", "c1", "--shop", "s", "--text", "Hello",
+                    "--idempotency-key", "autumn batch")
+    assert code == 0 and "--idempotency-key 'autumn batch' --yes" in out
+    # outreach create (external-id variant)
+    code, out = run(capsys, *DM, "--external-id", "ext 1")
+    assert code == 0 and "--external-id 'ext 1' --yes" in out
+    # sample review
+    code, out = run(capsys, "sample", "review", "sr1", "--shop", "s", "--decision", "APPROVE",
+                    "--idempotency-key", "key with space")
+    assert code == 0 and "--idempotency-key 'key with space' --yes" in out
+
+
 def _sent(capsys, env, *flags):
     code, out = run(capsys, "chat", "send", "c1", "--shop", "s", *flags, "--json")
     assert code == 0, out

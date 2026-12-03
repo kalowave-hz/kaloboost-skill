@@ -44,6 +44,13 @@ def test_discovery_and_list(env, capsys):
             assert "file" not in tools["creator_resolve"].input_schema["properties"]
             assert tools["creator_get"].input_schema["required"] == ["ids"]
             assert tools["outreach_get"].input_schema["required"] == ["outreach_task_id"]
+            # framework-level required flags land in the schema (issue #15)
+            assert "target" in tools["invite_merge_create"].input_schema["required"]
+            assert "ids" in tools["invite_merge_create"].input_schema["required"]
+            assert "commission" in tools["open_collab_add"].input_schema["required"]
+            assert "group" in tools["campaign_list"].input_schema["required"]
+            assert "type" in tools["campaign_get"].input_schema["required"]
+            assert "status" in tools["open_collab_sample_rule_set"].input_schema["required"]
             assert tools["outreach_list"].annotations.read_only_hint
             assert not tools["outreach_create"].annotations.read_only_hint
             assert tools["outreach_cancel"].annotations.destructive_hint
@@ -68,6 +75,16 @@ def test_discovery_and_list(env, capsys):
 ])
 def test_invalid_arguments_do_not_query(env, arguments):
     assert call("sample_list", arguments).is_error
+    assert env.requests == []
+
+
+def test_blank_required_flag_rejected_without_api_call(env):
+    """MCP bypasses parse_args: a whitespace-only required string must fail as a
+    parameter error before reaching the handler (review regression)."""
+    result = call("invite_merge_create", {"ids": ["inv-2"], "shop": "s", "target": "  "})
+    assert result.is_error
+    assert result.structured_content["kind"] == "parameter"
+    assert "target is required" in result.structured_content["error"]
     assert env.requests == []
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 import urllib.parse
 import uuid
 
@@ -150,7 +151,7 @@ def review(cfg, opts, args):
         body["reject_reason"] = reason
     key = opts.get("idempotency_key") or str(uuid.uuid4())
     env = common.send(cfg, opts, "POST", f"/samples/{_q(sid)}/review", params={"shop_id": shop}, body=body,
-                      key=key, confirm_flags=f"--idempotency-key {key} --yes", timeout=40.0)
+                      key=key, confirm_flags=f"--idempotency-key {shlex.quote(key)} --yes", timeout=40.0)
     if env is None:
         return 0
     data = env.get("data") or {}

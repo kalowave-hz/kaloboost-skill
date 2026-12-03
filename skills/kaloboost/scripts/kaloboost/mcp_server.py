@@ -70,6 +70,10 @@ def create_server():
             annotation = {"str": str, "int": int, "flag": bool, "multi": list[str]}[flag.kind]
             if flag.choices:
                 annotation = Literal[flag.choices]
+            if flag.required:
+                # No default: pydantic lists the property in the schema's required array.
+                fields[flag.dest] = (annotation, Field(description=flag.help, ge=flag.min, le=flag.max))
+                continue
             if flag.default is None:
                 annotation = annotation | None
             fields[flag.dest] = (annotation, Field(default=flag.default, description=flag.help,
@@ -110,6 +114,14 @@ def create_server():
             if any(not value.strip() for value in args):
                 raise UsageError("IDs must not be empty")
         opts.update(arguments)
+        # Required flags bypass parse_args here: enforce the same nonblank rule the CLI applies.
+        for flag in cmd.flags:
+            if not flag.required:
+                continue
+            value = opts.get(flag.dest)
+            if value is None or (isinstance(value, str) and not value.strip()) \
+                    or (flag.kind == "multi" and not value):
+                raise UsageError(f"--{flag.dest.replace('_', '-')} is required")
         opts["json"] = True
         with render.collect_results() as results:
             status = cmd.handler(config.load(), opts, args)
