@@ -221,13 +221,26 @@ def test_invite_merge_create_confirmation_hint_carries_key(capsys, env):
     assert f"--idempotency-key {key} --yes" in out
 
 
+def test_invite_merge_confirmation_hint_quotes_key_with_spaces(capsys, env):
+    """A key containing spaces must be shell-quoted, or pasting the hint would split it into
+    an extra positional source_invite_id and the confirmed merge could cancel a group the
+    preview never showed."""
+    code, out = run(capsys, "invite-merge", "create", "inv-2", "--target", "inv-1", "--shop", "S1",
+                    "--idempotency-key", "autumn batch")
+    assert code == 0
+    assert "--idempotency-key 'autumn batch' --yes" in out
+    # and the positional list in the preview is still just inv-2 (no stray second source)
+    assert "source_invite_ids[1]: inv-2" in out
+    assert "source_invite_ids[2]" not in out
+
+
 def test_invite_merge_error_advice(capsys, env):
     env.responses["/invitation-group-merges"] = err(
         409, "RESOURCE_VERSION_CONFLICT", "shop_id", "SHOP_HAS_EXECUTING_TASK",
     )
     code, out = run(capsys, "invite-merge", "create", "inv-2", "--target", "inv-1", "--shop", "S1",
                     "--idempotency-key", "k12345678", "--yes")
-    assert code == 1 and "invite-merge list" in out and "read it again" not in out
+    assert code == 1 and "invite-merge list" in out and "--status INIT" in out and "read it again" not in out
 
     env.responses["/invitation-group-merges"] = err(
         422, "PLATFORM_REJECTED", "invite_ids", "CREATOR_LIMIT_EXCEEDED",
@@ -235,6 +248,13 @@ def test_invite_merge_error_advice(capsys, env):
     code, out = run(capsys, "invite-merge", "create", "inv-2", "--target", "inv-1", "--shop", "S1",
                     "--idempotency-key", "k12345678", "--yes")
     assert code == 1 and "invite-merge precheck" in out and "TikTok refused" not in out
+
+    env.responses["/invitation-group-merges"] = err(
+        422, "PLATFORM_REJECTED", "invite_ids", "INVITE_STATUS_NOT_ONGOING",
+    )
+    code, out = run(capsys, "invite-merge", "create", "inv-2", "--target", "inv-1", "--shop", "S1",
+                    "--idempotency-key", "k12345678", "--yes")
+    assert code == 1 and "can_merge" in out and "TikTok refused" not in out
 
 def test_invite_merge_validation(env, capsys):
     assert main(["invite-merge", "create", "inv-1", "--target", "inv-1", "--shop", "S1"]) == 2

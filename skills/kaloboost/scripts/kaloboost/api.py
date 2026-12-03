@@ -259,6 +259,12 @@ def _translate_code(status: int, err: dict, request_id: str | None, retry_after:
             help_lines=["The merged group would exceed TikTok's per-group creator limit — precheck first with "
                         "`boost invite-merge precheck <invite_id...> --shop <SHOP_ID>` and merge fewer groups at a time"],
         )
+    if code == "PLATFORM_REJECTED" and reason == "INVITE_STATUS_NOT_ONGOING":
+        return BoostError(
+            text, kind="parameter",
+            help_lines=["A selected group is completed or canceling, so it cannot merge — check `can_merge` with "
+                        "`boost invite-group list --shop <SHOP_ID>` and precheck a revised selection; don't retry the same set"],
+        )
     if code == "PLATFORM_REJECTED":
         lines = ["TikTok refused it (quota, risk control or content) — don't resend the same thing; tell the user"]
         if field == "channel_code":
@@ -300,8 +306,10 @@ def _translate_code(status: int, err: dict, request_id: str | None, retry_after:
         return BoostError(text, kind="parameter", help_lines=[_CONFLICT_HINTS.get(reason, "Use a new --idempotency-key")])
     if code == "RESOURCE_VERSION_CONFLICT":
         if reason == "SHOP_HAS_EXECUTING_TASK":
-            hint = ("Another invitation management task is still running on this shop — only one runs at a time; "
-                    "wait for it: `boost invite-merge list --shop <SHOP_ID> --status DOING`, then retry")
+            hint = ("Another invitation management task is still queued or running on this shop — only one runs "
+                    "at a time; look for it with `boost invite-merge list --shop <SHOP_ID> --status INIT` and "
+                    "`--status DOING` (the blocker can also be a non-merge invitation task in the Kaloboost web "
+                    "console), wait for it to finish, then retry")
         else:
             hint = "Changed meanwhile — read it again, then retry the change"
         return BoostError(text, kind="parameter", help_lines=[hint])

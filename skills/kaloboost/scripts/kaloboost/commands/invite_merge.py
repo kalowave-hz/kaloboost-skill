@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 import urllib.parse
 import uuid
 
@@ -123,8 +124,10 @@ def merge_create(cfg, opts, args) -> int:
     if opts.get("operator"):
         body["operator_account"] = opts["operator"].strip()
     key = opts.get("idempotency_key") or str(uuid.uuid4())
+    # Quote the key: pasted back unquoted, a key with spaces would split into extra positional
+    # source_invite_ids and the confirmed merge could cancel a group the preview never showed.
     env = common.send(cfg, opts, "POST", "/invitation-group-merges", body=body, key=key,
-                      confirm_flags=f"--idempotency-key {key} --yes")
+                      confirm_flags=f"--idempotency-key {shlex.quote(key)} --yes")
     if env is None:
         return 0
     data = env.get("data") or {}
