@@ -5,8 +5,13 @@ from __future__ import annotations
 import json
 import pytest
 
-from conftest import page
+from conftest import err, page
 from kaloboost.cli import main
+
+
+def run(capsys, *argv):
+    code = main(list(argv))
+    return code, capsys.readouterr().out
 
 
 def test_invite_group_reads_and_merge_lifecycle(env, capsys):
@@ -166,6 +171,46 @@ def test_invite_merge_precheck_comma_separated_single_argument(env, capsys):
     assert main(["invite-merge", "precheck", "inv-1", "--shop", "S1"]) == 2
     capsys.readouterr()
 
+
+def test_invite_merge_credential_error_guides_reauthorization(capsys, env):
+    """SHOP_CREDENTIAL_UNAVAILABLE must point at restoring authorization, not away from it."""
+    env.responses["/invitation-group-merges"] = err(
+        422, "CHANNEL_NOT_AVAILABLE", "shop_id", "SHOP_CREDENTIAL_UNAVAILABLE",
+    )
+    code, out = run(capsys, "invite-merge", "create", "inv-2", "--target", "inv-1", "--shop", "S1",
+                    "--idempotency-key", "k12345678", "--yes")
+    assert code == 1
+    assert "re-authorize" in out
+    assert "authorizing won't help" not in out
+
+
+def test_invite_merge_caps_apply_to_distinct_ids(env, capsys):
+    """Caps count distinct ids after dedupe: duplicates never shrink the budget."""
+    env.responses["/invitation-group-merges:precheck"] = {"data": {"can_merge": True}}
+    # 3 distinct ids with repetitions, comma-separated and positional mixed
+    assert main(["invite-merge", "precheck", "a,b", "b,c", "a", "--shop", "S1", "--json"]) == 0
+    capsys.readouterr()
+    _, _, _, _, body = env.requests[-1]
+    assert body["invite_ids"] == ["a", "b", "c"]
+
+    # --product dedupe: same product twice counts once
+    env.responses["/invitation-groups"] = page([])
+    assert main(["invite-group", "list", "--shop", "S1", "--product", "p1", "--product", "p1,p2", "--json"]) == 0
+    capsys.readouterr()
+    _, _, query, _, _ = env.requests[-1]
+    assert query["product_ids"] == "p1,p2"
+
+    # 101 distinct sources are still rejected (cap applies to what would be sent)
+    ids = [f"s{i}" for i in range(101)]
+    assert main(["invite-merge", "create", *ids, "--target", "t0", "--shop", "S1"]) == 2
+    capsys.readouterr()
+    # but 100 distinct plus a repeat of the target is fine
+    ok_ids = [f"s{i}" for i in range(99)] + ["t0", "s0"]
+    assert main(["invite-merge", "create", *ok_ids, "--target", "t0", "--shop", "S1", "--json"]) == 0
+    dry = json.loads(capsys.readouterr().out)["dry_run"]
+    assert len(dry["body"]["source_invite_ids"]) == 99
+    assert "t0" not in dry["body"]["source_invite_ids"]
+
 def test_invite_merge_validation(env, capsys):
     assert main(["invite-merge", "create", "inv-1", "--target", "inv-1", "--shop", "S1"]) == 2
     capsys.readouterr()
@@ -192,5 +237,7 @@ def test_invite_merge_mcp_annotations():
             assert tools["invite_merge_create"].annotations.destructive_hint
             assert not tools["invite_merge_cancel"].annotations.read_only_hint
             assert tools["invite_merge_cancel"].annotations.destructive_hint
+            assert tools["invite_merge_cancel"].annotations.idempotent_hint
+            assert not tools["invite_merge_create"].annotations.idempotent_hint
 
     anyio.run(check)

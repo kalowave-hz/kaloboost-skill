@@ -18,13 +18,21 @@ def _q(value: str) -> str:
     return urllib.parse.quote(value, safe="")
 
 
+def _unique_ids(values: list[str], noun: str, cap: int) -> list[str]:
+    """Comma-split, dedupe (order kept), then cap — the API limits distinct ids."""
+    ids = list(dict.fromkeys(common.ids(values, noun)))
+    if len(ids) > cap:
+        raise UsageError(f"at most {cap} distinct {noun}s per call, got {len(ids)}")
+    return ids
+
+
 def _operator_flag() -> Flag:
     return Flag("--operator", "company member email or mobile (optional; defaults to caller in gateway mode)", metavar="EMAIL|PHONE")
 
 
 def group_list(cfg, opts, args) -> int:
     shop_id = common.shop(cfg, opts)
-    products = common.ids(opts["product"], "product_id", cap=50) if opts.get("product") else []
+    products = _unique_ids(opts["product"], "product_id", 50) if opts.get("product") else []
     params: dict = {"shop_id": shop_id}
     if opts.get("status"):
         params["status"] = opts["status"]
@@ -81,10 +89,10 @@ def group_get(cfg, opts, args) -> int:
 
 def merge_precheck(cfg, opts, args) -> int:
     shop_id = common.shop(cfg, opts)
-    invite_ids = common.ids(args, "invite_id", cap=100)
-    if len(set(invite_ids)) < 2:
+    invite_ids = _unique_ids(args, "invite_id", 100)
+    if len(invite_ids) < 2:
         raise UsageError("at least 2 unique invitation group IDs are required for precheck")
-    body = {"shop_id": shop_id, "invite_ids": list(dict.fromkeys(invite_ids))}
+    body = {"shop_id": shop_id, "invite_ids": invite_ids}
     env = api.request(cfg, "POST", "/invitation-group-merges:precheck", body=body)
     data = env.get("data") or {}
     if opts.get("json"):
@@ -99,9 +107,13 @@ def merge_create(cfg, opts, args) -> int:
     target = (opts.get("target") or "").strip()
     if not target:
         raise UsageError("--target <target_invite_id> is required")
-    sources = [x for x in dict.fromkeys(common.ids(args, "source_invite_id", cap=100)) if x != target]
+    # Cap after excluding the target: the API limits distinct entries of source_invite_ids.
+    distinct = list(dict.fromkeys(common.ids(args, "source_invite_id")))
+    sources = [x for x in distinct if x != target]
     if not sources:
         raise UsageError("at least one source_invite_id other than --target is required")
+    if len(sources) > 100:
+        raise UsageError(f"at most 100 distinct source_invite_ids per call, got {len(sources)}")
     body: dict = {
         "shop_id": shop_id,
         "target_invite_id": target,
@@ -256,7 +268,7 @@ COMMANDS = [
         handler=merge_precheck,
         positional="invite_id",
         pos_min=1,
-        pos_max=100,
+        pos_max=None,
         flags=[common.shop_flag()],
     ),
     Command(
@@ -265,7 +277,7 @@ COMMANDS = [
         handler=merge_create,
         positional="source_invite_id",
         pos_min=1,
-        pos_max=100,
+        pos_max=None,
         flags=[
             common.shop_flag(),
             Flag("--target", "target invitation group ID that receives creators and stays active", metavar="INVITE_ID"),

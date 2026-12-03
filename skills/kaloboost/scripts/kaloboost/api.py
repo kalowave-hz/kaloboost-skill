@@ -143,6 +143,9 @@ _CHANNEL_HINTS = {
     "SHOP_NOT_API_AUTHORIZED": "Ask the merchant to (re)authorize TikTok Shop Open API for this shop: "
     "`boost shop-auth create --shop <SHOP_ID>` gives a link for the shop owner; don't retry until they have",
     "SHOP_NOT_CONNECTED": "The shop's TikTok authorization is not usable — reauthorize it in Kaloboost; don't retry",
+    "SHOP_CREDENTIAL_UNAVAILABLE": "The shop has neither a usable cookie session nor an active TikTok API "
+    "authorization — ask the merchant to re-authorize it in Kaloboost (`boost shop-auth create --shop <SHOP_ID>` "
+    "gives the link); retry once authorization is back",
     "SHOP_NOT_IN_COMPANY": "The shop is no longer bound to this company — check `boost shops`",
     "SUBSCRIPTION_PATH_DENIED": "The company's Kaloboost plan does not include outreach via API — contact Kaloboost",
     "PACKAGE_LIMIT_REACHED": "Outreach quota for this period is used up — send to fewer creators or wait for the next period",
