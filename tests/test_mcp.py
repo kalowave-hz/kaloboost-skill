@@ -78,6 +78,16 @@ def test_invalid_arguments_do_not_query(env, arguments):
     assert env.requests == []
 
 
+def test_blank_required_flag_rejected_without_api_call(env):
+    """MCP bypasses parse_args: a whitespace-only required string must fail as a
+    parameter error before reaching the handler (review regression)."""
+    result = call("invite_merge_create", {"ids": ["inv-2"], "shop": "s", "target": "  "})
+    assert result.is_error
+    assert result.structured_content["kind"] == "parameter"
+    assert "target is required" in result.structured_content["error"]
+    assert env.requests == []
+
+
 def test_missing_shop_is_usage_error(env):
     result = call("outreach_list", {})
     assert result.is_error
