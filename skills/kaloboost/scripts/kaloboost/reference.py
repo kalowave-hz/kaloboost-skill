@@ -35,6 +35,8 @@ COMMAND_TABLE = [
     ("boost outreach create <creator_oecuid...>", "send a DM / target invitation, content inline or template [write, --yes]"),
     ("boost outreach create-template", "save a DM / invitation template in Kaloboost [write, --yes]"),
     ("boost outreach cancel <task_id>", "stop what is not sent yet [write, --yes]"),
+    ("boost invite-group list|get", "targeted invitation groups of a shop: status, can_merge, products"),
+    ("boost invite-merge precheck|create|list|get|skipped|cancel", "merge invitation groups into --target and cancel sources [write, --yes]"),
     ("boost mail-sender providers|list|get|running-tasks", "company email senders, quota, and in-flight tasks (no --shop)"),
     ("boost mail-sender verify|bind|update|unbind", "verify / bind / edit / unbind SMTP email sender [write, --yes]"),
     ("boost mail-attachment upload|download-url|delete", "upload email FILE/IMAGE (<=10MB via gateway), signed URL, delete"),

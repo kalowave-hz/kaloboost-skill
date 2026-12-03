@@ -29,6 +29,7 @@ DESTRUCTIVE = {
     "open-collab settings set", "open-collab sample-rule set", "open-collab add", "open-collab remove",
     "mail-sender bind", "mail-sender update", "mail-sender unbind",
     "mail-attachment delete", "mail-template delete", "mail-task create", "mail-task cancel",
+    "invite-merge create", "invite-merge cancel",
 }
 
 
