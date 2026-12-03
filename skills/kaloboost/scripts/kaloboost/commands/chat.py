@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shlex
 import urllib.parse
 import uuid
 from pathlib import Path
@@ -62,7 +63,7 @@ def _write(cfg, opts, method: str, path: str, body: dict) -> dict:
         return api.request(cfg, method, path, body=body, headers={"Idempotency-Key": key})
     except BoostError as e:
         if e.kind == "network" and e.submission is None:
-            e.help_lines.append(f"Rerun the identical command with --idempotency-key {key} so it runs at most once")
+            e.help_lines.append(f"Rerun the identical command with --idempotency-key {shlex.quote(key)} so it runs at most once")
         raise
 
 
@@ -244,7 +245,7 @@ def send(cfg, opts, args):
     key = _key(opts)
     try:
         env = common.send(cfg, opts, "POST", path, body=body, key=key,
-                          confirm_flags=f"--idempotency-key {key} --yes")
+                          confirm_flags=f"--idempotency-key {shlex.quote(key)} --yes")
     except BoostError as e:
         if e.kind == "network" and e.submission is None:
             e.help_lines.insert(0, f"It may have been sent — check `boost chat messages {conversation} --shop {shop}` "
@@ -291,7 +292,7 @@ def upload_image(cfg, opts, args):
         env = api.request(cfg, "POST", "/chat/images", raw_body=payload, headers={"Idempotency-Key": key}, timeout=100.0)
     except BoostError as e:
         if e.kind == "network" and e.submission is None:
-            e.help_lines.append(f"Rerun the identical command with --idempotency-key {key} so it uploads at most once")
+            e.help_lines.append(f"Rerun the identical command with --idempotency-key {shlex.quote(key)} so it uploads at most once")
         raise
     data = env.get("data") or {}
     if opts.get("json"):

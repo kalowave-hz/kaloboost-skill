@@ -7,6 +7,7 @@ import datetime
 import decimal
 import json
 import re
+import shlex
 import secrets
 import time
 import urllib.parse
@@ -415,8 +416,8 @@ def create(cfg, opts, args):
     while True:
         try:
             env = common.send(
-                cfg, opts, "POST", "/outreach-tasks", body=body, key=ext, retry_hint=f"--external-id {ext}",
-                confirm_flags=f"--external-id {ext} --yes", timeout=CREATE_TIMEOUT,
+                cfg, opts, "POST", "/outreach-tasks", body=body, key=ext, retry_hint=f"--external-id {shlex.quote(ext)}",
+                confirm_flags=f"--external-id {shlex.quote(ext)} --yes", timeout=CREATE_TIMEOUT,
             )
             break
         except BoostError as e:

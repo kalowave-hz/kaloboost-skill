@@ -107,8 +107,6 @@ def merge_precheck(cfg, opts, args) -> int:
 def merge_create(cfg, opts, args) -> int:
     shop_id = common.shop(cfg, opts)
     target = (opts.get("target") or "").strip()
-    if not target:
-        raise UsageError("--target <target_invite_id> is required")
     # Cap after excluding the target: the API limits distinct entries of source_invite_ids.
     distinct = list(dict.fromkeys(common.ids(args, "source_invite_id")))
     sources = [x for x in distinct if x != target]
@@ -286,7 +284,7 @@ COMMANDS = [
         pos_max=None,
         flags=[
             common.shop_flag(),
-            Flag("--target", "REQUIRED. target invitation group ID that receives creators and stays active", metavar="INVITE_ID"),
+            Flag("--target", "target invitation group ID that receives creators and stays active", metavar="INVITE_ID", required=True),
             _operator_flag(),
             common.key_flag(),
             common.yes_flag(),

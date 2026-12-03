@@ -11,6 +11,7 @@ read it as false / 0 / "may register".
 from __future__ import annotations
 
 import re
+import shlex
 import urllib.parse
 import uuid
 
@@ -200,9 +201,6 @@ def _undetailed(rows: list[dict]) -> int:
 
 def campaign_list(cfg, opts, args):
     shop = common.shop(cfg, opts)
-    if not opts.get("group"):
-        raise UsageError("campaign list needs --group <channel_campaign_group_id>",
-                         [f"Group ids come from `boost campaign groups --shop {shop}`"])
     group = _int64_id(opts.get("group"), "--group")
     pending = _true(opts, "pending_only")
     eligibility = _enum_csv(opts.get("eligibility"), "--eligibility", ELIGIBILITY_FILTERS, single=True)
@@ -257,10 +255,6 @@ def campaign_get(cfg, opts, args):
         raise UsageError("campaign get takes a channel_campaign_id",
                          ["boost campaign get <id> --shop <SHOP_ID> --type PRODUCT|SHOP|LIVESTREAM|SHORT_VIDEO"])
     campaign_id = _int64_id(args[0], "campaign id")
-    if not opts.get("type"):
-        raise UsageError("campaign get needs --type (the type the campaign list returned)",
-                         [f"valid values: {' '.join(CAMPAIGN_TYPES)}",
-                          "A campaign listed with type UNMAPPED or null can't be fetched yet"])
     ctype = (opts.get("type") or "").strip().upper()
     if ctype not in CAMPAIGN_TYPES:
         raise UsageError(f"unsupported --type '{opts.get('type')}'",
@@ -559,7 +553,7 @@ def _send_write(cfg, opts, method: str, path: str, *, body: dict | None = None, 
     key = opts.get("idempotency_key") or str(uuid.uuid4())
     try:
         return common.send(cfg, opts, method, path, params={"shop_id": shop}, body=body,
-                           key=key, confirm_flags=f"--idempotency-key {key} --yes", timeout=40.0)
+                           key=key, confirm_flags=f"--idempotency-key {shlex.quote(key)} --yes", timeout=40.0)
     except BoostError as e:
         if e.kind == "network":
             e.help_lines.append(
@@ -595,8 +589,6 @@ def _emit_outcome(opts, data: dict, *, noun: str, readback: str, extra: list[str
 
 
 def _commission(opts) -> str:
-    if opts.get("commission") is None:
-        raise UsageError("--commission is required", ["Commission is a ratio: 15% is 0.15 (1%-80%, at most 4 decimals)"])
     return common.ratio(opts.get("commission"))
 
 
@@ -633,8 +625,6 @@ def open_collab_sample_rule_set(cfg, opts, args):
     shop = common.shop(cfg, opts)
     pid = _object_id(args[0])
     status = (opts.get("status") or "").strip().upper()
-    if not status:
-        raise UsageError("--status is required", ["--status ACTIVE sets / replaces the rule, --status INACTIVE turns it off"])
     quota = opts.get("quota")
     unlimited = bool(opts.get("unlimited"))
     start_raw, end_raw = opts.get("start"), opts.get("end")
@@ -763,7 +753,7 @@ COMMANDS = [
         handler=campaign_list,
         flags=[
             common.shop_flag(),
-            Flag("--group", "channel_campaign_group_id from `boost campaign groups` (required)", metavar="GROUP_ID"),
+            Flag("--group", "channel_campaign_group_id from `boost campaign groups`", metavar="GROUP_ID", required=True),
             Flag("--pending-only", "only campaigns with registrations waiting for the seller to confirm",
                  kind="flag", default=False),
             Flag("--eligibility", "one of: " + " ".join(ELIGIBILITY_FILTERS), metavar="FILTER"),
@@ -782,8 +772,9 @@ COMMANDS = [
         handler=campaign_get,
         flags=[
             common.shop_flag(),
-            Flag("--type", "the campaign's type from the list: " + " ".join(CAMPAIGN_TYPES) + " (required)",
-                 metavar="TYPE"),
+            Flag("--type", "the campaign's type from the list: " + " ".join(CAMPAIGN_TYPES)
+                 + " — a campaign listed with type UNMAPPED or null can't be fetched yet",
+                 metavar="TYPE", required=True),
             _locale_flag(),
         ],
         positional="CAMPAIGN_ID", pos_min=1, pos_max=1,
@@ -860,7 +851,7 @@ COMMANDS = [
             common.shop_flag(),
             Flag("--enable", "turn auto-add on (exactly one of --enable / --disable)", kind="flag", default=False),
             Flag("--disable", "turn auto-add off; already added products stay", kind="flag", default=False),
-            Flag("--commission", "default commission ratio 0.01-0.80, ≤4 decimals: 15% is 0.15 (required)", metavar="RATE"),
+            Flag("--commission", "default commission ratio 0.01-0.80, ≤4 decimals: 15% is 0.15", metavar="RATE", required=True),
             common.key_flag(),
             common.yes_flag(),
         ],
@@ -876,7 +867,7 @@ COMMANDS = [
         handler=open_collab_sample_rule_set,
         flags=[
             common.shop_flag(),
-            Flag("--status", "ACTIVE sets the rule, INACTIVE turns it off (required)", choices=("ACTIVE", "INACTIVE"), metavar="STATUS"),
+            Flag("--status", "ACTIVE sets the rule, INACTIVE turns it off", choices=("ACTIVE", "INACTIVE"), metavar="STATUS", required=True),
             Flag("--quota", "total free samples creators can apply for, 1-2147483647 (required with ACTIVE)", kind="int", metavar="N"),
             Flag("--unlimited", "creators can apply at any time (not with --start/--end)", kind="flag", default=False),
             Flag("--start", "application window start: 30m|24h|7d from now, yyyy-MM-dd or ISO 8601 UTC", metavar="WHEN"),
@@ -905,7 +896,7 @@ COMMANDS = [
         handler=open_collab_add,
         flags=[
             common.shop_flag(),
-            Flag("--commission", "commission ratio 0.01-0.80, ≤4 decimals: 15% is 0.15 (required)", metavar="RATE"),
+            Flag("--commission", "commission ratio 0.01-0.80, ≤4 decimals: 15% is 0.15", metavar="RATE", required=True),
             common.key_flag(),
             common.yes_flag(),
         ],

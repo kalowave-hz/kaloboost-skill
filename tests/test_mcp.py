@@ -44,6 +44,13 @@ def test_discovery_and_list(env, capsys):
             assert "file" not in tools["creator_resolve"].input_schema["properties"]
             assert tools["creator_get"].input_schema["required"] == ["ids"]
             assert tools["outreach_get"].input_schema["required"] == ["outreach_task_id"]
+            # framework-level required flags land in the schema (issue #15)
+            assert "target" in tools["invite_merge_create"].input_schema["required"]
+            assert "ids" in tools["invite_merge_create"].input_schema["required"]
+            assert "commission" in tools["open_collab_add"].input_schema["required"]
+            assert "group" in tools["campaign_list"].input_schema["required"]
+            assert "type" in tools["campaign_get"].input_schema["required"]
+            assert "status" in tools["open_collab_sample_rule_set"].input_schema["required"]
             assert tools["outreach_list"].annotations.read_only_hint
             assert not tools["outreach_create"].annotations.read_only_hint
             assert tools["outreach_cancel"].annotations.destructive_hint

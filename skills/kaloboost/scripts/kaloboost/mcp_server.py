@@ -70,6 +70,10 @@ def create_server():
             annotation = {"str": str, "int": int, "flag": bool, "multi": list[str]}[flag.kind]
             if flag.choices:
                 annotation = Literal[flag.choices]
+            if flag.required:
+                # No default: pydantic lists the property in the schema's required array.
+                fields[flag.dest] = (annotation, Field(description=flag.help, ge=flag.min, le=flag.max))
+                continue
             if flag.default is None:
                 annotation = annotation | None
             fields[flag.dest] = (annotation, Field(default=flag.default, description=flag.help,
