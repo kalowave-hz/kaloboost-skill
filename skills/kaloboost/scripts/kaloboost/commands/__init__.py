@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from ..core import Command
 from . import (
-    account, attribution, campaign, chat, collab, content, creator, event, invite_merge, mail, meta, order, outreach, resolve_job, sample,
+    account, attribution, campaign, chat, collab, content, creator, creator_search, event, invite_merge, mail, meta, order, outreach, resolve_job, sample,
     shop_analytics, shop_auth, shop_order, shop_promotion, webhook,
 )
 
 COMMANDS: list[Command] = []
 for _mod in (
-    account, creator, resolve_job, outreach, invite_merge, mail, chat, collab, sample, content, order, shop_order, shop_auth, shop_promotion, campaign, shop_analytics, attribution,
+    account, creator, creator_search, resolve_job, outreach, invite_merge, mail, chat, collab, sample, content, order, shop_order, shop_auth, shop_promotion, campaign, shop_analytics, attribution,
     event, webhook, meta,
 ):
     COMMANDS.extend(_mod.COMMANDS)
@@ -39,6 +39,9 @@ DEFAULT_SUB = {
     "event": "list",
     "webhook": "list",
     "config": "show",
+    "youtube-creator": "search",
+    "instagram-creator": "search",
+    "shopee-creator": "search",
 }
 
 ALIASES = {
@@ -70,4 +73,11 @@ ALIASES = {
     "invite-merges": "invite-merge",
     "invitation-group-merge": "invite-merge",
     "invitation-group-merges": "invite-merge",
+    "youtube-creators": "youtube-creator",
+    "yt-creator": "youtube-creator",
+    "yt-creators": "youtube-creator",
+    "instagram-creators": "instagram-creator",
+    "ig-creator": "instagram-creator",
+    "ig-creators": "instagram-creator",
+    "shopee-creators": "shopee-creator",
 }

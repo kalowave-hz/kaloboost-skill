@@ -67,7 +67,7 @@ def create_server():
         for flag in cmd.flags:
             if flag.dest in HIDDEN_FLAGS:
                 continue
-            annotation = {"str": str, "int": int, "flag": bool, "multi": list[str]}[flag.kind]
+            annotation = {"str": str, "int": int, "float": float, "flag": bool, "multi": list[str]}[flag.kind]
             if flag.choices:
                 annotation = Literal[flag.choices]
             if flag.required:
@@ -77,7 +77,8 @@ def create_server():
             if flag.default is None:
                 annotation = annotation | None
             fields[flag.dest] = (annotation, Field(default=flag.default, description=flag.help,
-                                                   ge=flag.min, le=flag.max))
+                                                   ge=flag.min, le=flag.max,
+                                                   min_length=1 if flag.nonempty else None))
         model = create_model(
             f"{name}Arguments", __config__=ConfigDict(extra="forbid", strict=True), **fields
         )
@@ -166,7 +167,10 @@ def create_server():
                      "(outreach_create/cancel/create_template, webhook_*, open_collab_*_set/add/remove) reach real creators or change "
                      "settings: they return a dry_run preview until called with yes=true after the user "
                      "confirms. Use only the configured API key: never ask the user for browser tokens or "
-                     "cookies. The creator placeholder is ${handle}; merchant contacts must come from the "
+                     "cookies. youtube_creator_search / instagram_creator_search / shopee_creator_search find "
+                     "creators by filters without a shop (read-only; valid values come from the matching "
+                     "*_filter_options tool; a next_cursor page must repeat every filter and limit). "
+                     "The creator placeholder is ${handle}; merchant contacts must come from the "
                      "user. Credentials come from the local environment/configuration. "
                      "Results contain raw upstream JSON data.",
         on_list_tools=list_tools, on_call_tool=call_tool,

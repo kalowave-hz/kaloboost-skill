@@ -3,14 +3,15 @@ name: kaloboost
 description: >
   Use for TikTok Shop creator outreach and affiliate operations, or any question about the
   user's Kaloboost account: DM or invite creators (content, shop products, images inline) and
-  cancel outreach, look up creators by handle (email, followers, GMV), save templates, track
+  cancel outreach, look up creators by handle (email, followers, GMV), find YouTube / Instagram /
+  Shopee creators by filters (followers, views, engagement, contact channels) and email them, save templates, track
   outreach progress and per-creator results, read and reply to creator chats (TikTok Shop
   站内信), collaboration status, free samples and approving / rejecting sample applications,
   creator videos and metrics, affiliate orders and commission, full shop orders and SLA deadlines,
   shop returns / refunds / replacements, coupons and promotions, TikTok platform campaigns and
   open collaboration (settings, free-sample rules, products and commission — including changing open collaboration settings / sample rules and adding / removing products), TikTok Shop Analytics
   (shop GMV / orders / traffic, product and SKU sales rankings), generating TikTok Shop authorization
-  links, change events and webhooks — 达人建联、发私信/定向邀约、建联进度、取消建联、达人聊天/站内信收发、
+  links, change events and webhooks — 达人建联、发私信/定向邀约、建联进度、取消建联、找达人（YouTube/Instagram/Shopee 按条件搜达人、筛选项）、邮件建联、达人聊天/站内信收发、
   合作状态、寄样/申样、审核申样、达人视频、联盟订单、佣金归因、店铺全量订单与超时预警、退货/退款/换货、
   平台活动（Campaign）报名资格与已报名活动、公开合作设置/免费样品规则/公开合作商品与佣金（含修改公开合作设置/样品规则、添加/移除商品）、
   店铺经营数据（GMV、订单、流量）与商品/SKU 销售排行、生成绑店授权链接、事件推送.
@@ -78,6 +79,10 @@ names what the account still needs) — another credential won't fix them.
 | `boost creator get <creator_oecuid...>` | profile, contact email/phone, creator level, followers, GMV band; --region |
 | `boost creator changes` | creators of a region whose profile or metrics changed; --since |
 | `boost resolve-job create\|get\|results` | async resolve of up to 10,000 handles / user ids |
+| `boost youtube-creator search --region <R>` | find YouTube creators by filters: followers, views, engagement, audience, contact channels (no `--shop`) |
+| `boost instagram-creator search` | find Instagram creators by hashtags, followers, engagement, contact channels (no `--region`, no `--shop`) |
+| `boost shopee-creator search --region <R>` | find Shopee creators by category, GMV, orders, clicks, orange tick (no `--shop`) |
+| `boost <platform>-creator filter-options` | countries, category / interest ids, contact channels, sort fields the search accepts |
 | `boost outreach list` | outreach tasks + send progress; --since |
 | `boost outreach get <task_id>` | schedule, invitation products, commission |
 | `boost outreach recipients <task_id>` | per-creator send result and failure reason |
@@ -444,7 +449,7 @@ don't mix them in one comparison).
 ## Conventions
 
 - Shop-level commands need `--shop <shop_id>` from `boost shops` (or a saved default)
-- Lists take `--limit` (1-100; exception: `shop-return list` takes 10-50, default 20) `--cursor` `--all`. To page, run the exact command in the `More:`
+- Lists take `--limit` (1-100; exceptions: `shop-return list` takes 10-50, default 20; creator search takes 1-200) `--cursor` `--all`. To page, run the exact command in the `More:`
   hint — a cursor only works with the same `--shop`/`--since`/`--from`/`--to` it was issued with,
   and expires after 24h. `--all` follows cursors for up to 20 pages
 - `--since` / `--from` / `--to` take `30m`, `24h`, `7d`, `yyyy-MM-dd` or ISO 8601 UTC — except the
@@ -468,6 +473,53 @@ don't mix them in one comparison).
   → `boost chat send <id> --shop S --text '...'` (dry run → user confirms → `--idempotency-key <key> --yes`)
 - Get pushed instead of polling: `boost webhook create --url https://... --shop S` (dry run → `--yes`);
   store the one-time `secret`. Missed events: `boost webhook replay <endpoint_id> --from 24h`
+
+## Find creators on YouTube / Instagram / Shopee (company-scoped, no `--shop`)
+
+Capability `creator_search` (company-level; read-only). It is rolling out as a pilot: until it is
+open for the key every call answers 503 `CAPABILITY_UNAVAILABLE` — tell the user to ask Kaloboost to
+enable it, don't retry. TikTok creators are not searched here (use `boost creator resolve` / `get`).
+
+- **Start with the values**: `boost youtube-creator filter-options` (countries, two-level content
+  categories, follower interests / purchase intents, age groups, follower countries, contact channels,
+  sort fields), `boost instagram-creator filter-options`, `boost shopee-creator filter-options`
+  (countries with currency, promotion categories). Ids from there go into `--category`,
+  `--follower-interest`, `--follower-purchase-intent`; never guess ids.
+- **Search**: `boost youtube-creator search --region US ...`, `boost shopee-creator search --region ID ...`
+  (`--region` required), `boost instagram-creator search ...` (no country filter). Every contract field
+  has a flag: ranges are `--<field>-min` / `--<field>-max` (inclusive, e.g. `--follower-count-min 10000`;
+  `--engagement-rate-*` and `--follower-gender-ratio-*` are percentages with ≤2 decimals), lists
+  (`--category`, `--contact`, `--follower-age`, `--follower-region`, `--hashtag`, `--creator`) are
+  repeatable or comma-separated and match any value, `--sort` / `--order ASC|DESC`. YouTube-only rules:
+  `--follower-gender-ratio-*` needs `--follower-gender`, `--follower-interest` / `--follower-purchase-intent`
+  only with `--period-days 90` (default). Filters combine with AND.
+- **Paging**: `--limit` 1-200 (default 20) and `--cursor`. A cursor only works with the exact same
+  filters, sort and limit — run the `More:` hint as printed. `--all` follows up to 10 pages (2,000
+  creators at `--limit 200`), paced for the 2 searches / second limit. Pages can repeat or skip a creator
+  (data refreshes daily): dedupe by `creator_id` (`--all` already does). `total_count` is the number of
+  matches.
+- **Results** carry contacts in plain text (`contacts[].value`, e.g. EMAIL, WHATSAPP, INSTAGRAM), the
+  same as the web console. Use them for the user's task only; don't paste contact lists anywhere else
+  and don't write them into logs or files unless the user asks. `--json` gives the full objects
+  (YouTube `audience`, every metric). Missing metrics are `null` (unknown); `0` is a real value.
+  Shopee `gmv` / `order_count` are exact only when present, otherwise `gmv_range` / `order_count_range`.
+- **Errors**: `429 RATE_LIMITED server_capacity` = the server is busy, wait and run one search at a
+  time; `503 UPSTREAM_UNAVAILABLE` that says the search took too long = narrow the filters (region,
+  ranges, categories); `422 CHANNEL_NOT_AVAILABLE platform` = that platform is switched off for now.
+
+**Search → email outreach**: YouTube and Instagram `creator_id` values are exactly what `mail-task`
+takes (Shopee creators can't be emailed through the API yet):
+
+```sh
+boost youtube-creator filter-options                                   # pick a country / category ids
+boost youtube-creator search --region US --category 1001 --contact EMAIL \
+  --follower-count-min 10000 --limit 50                                  # note creator_id values
+boost mail-sender list                                                   # mail_sender_id
+boost mail-task precheck --platform YOUTUBE --creator <creator_id> --creator <creator_id> \
+  --sender <mail_sender_id>                                              # who has a usable email
+boost mail-task create --name 'US gaming Q1' --platform YOUTUBE --creator <creator_id> \
+  --sender <mail_sender_id> --subject 'Hi ${handle}' --body-text '...'  # dry run → user confirms → --yes
+```
 
 ## Email outreach (company-scoped, no `--shop`)
 

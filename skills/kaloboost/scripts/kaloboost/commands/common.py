@@ -91,7 +91,8 @@ def region(opts) -> str:
 
 
 def limit(opts, max_limit: int = PAGE_MAX) -> int:
-    value = int(opts.get("limit") or 20)
+    raw = opts.get("limit")
+    value = 20 if raw is None else int(raw)  # an explicit 0 is an error, not the default
     if not 1 <= value <= max_limit:
         raise UsageError(f"--limit must be 1-{max_limit}, got {value}")
     return value
