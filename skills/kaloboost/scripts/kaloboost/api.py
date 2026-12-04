@@ -314,7 +314,9 @@ def _translate_code(status: int, err: dict, request_id: str | None, retry_after:
             hint = "Changed meanwhile — read it again, then retry the change"
         return BoostError(text, kind="parameter", help_lines=[hint])
     if code == "CHANNEL_NOT_AVAILABLE":
-        if field == "shop_region" and reason == "REGION_NOT_SUPPORTED":
+        if field == "platform" and reason == "PLATFORM_UNAVAILABLE":
+            hint = "Creator search for this platform is switched off on the server right now — try again later; don't loop"
+        elif field == "shop_region" and reason == "REGION_NOT_SUPPORTED":
             hint = "Authorization links aren't available for this market — bind the shop in the Kaloboost web console"
         else:
             hint = _CHANNEL_HINTS.get(reason) or "This shop's market does not support this feature; authorizing won't help, don't retry"
@@ -332,7 +334,10 @@ def _translate_code(status: int, err: dict, request_id: str | None, retry_after:
             ],
         )
     if code == "CAPABILITY_UNAVAILABLE":
-        if field == "shop_id":
+        if field == "creator_search":
+            hint = ("YouTube / Instagram / Shopee creator search is not open for this key yet (it is rolling out as a "
+                    "pilot) — tell the user to ask Kaloboost to enable `creator_search`; retrying won't help")
+        elif field == "shop_id":
             hint = "Events are not enabled for this shop yet — ask Kaloboost to enable it; retrying won't help"
         elif reason == "NOT_IMPLEMENTED" and field == "content":
             hint = ("Inline content is not open in this environment (the test env) — use --template here, or the "
@@ -349,7 +354,9 @@ def _translate_code(status: int, err: dict, request_id: str | None, retry_after:
             help_lines=[hint, "Run `boost capabilities` for what is open, `boost shops` for per-shop capabilities"],
         )
     if code == "RATE_LIMITED":
-        if field in ("concurrent_jobs", "concurrent_replays"):
+        if field == "server_capacity":
+            hint = "Kaloboost is at capacity for this kind of request — wait a few seconds, then run one at a time, not in parallel"
+        elif field in ("concurrent_jobs", "concurrent_replays"):
             hint = "Too many running at once — wait for the previous one to finish (about a minute), slowing down won't help"
         elif reason == "CHANNEL_RATE_LIMITED":
             hint = "TikTok's per-shop limit — wait a few seconds; query one shop at a time"
@@ -424,7 +431,8 @@ def request(
                 raise _translate(status, err, rid)
             if status == 429:
                 wait = _retry_after(resp_headers)
-                if wait <= _MAX_RETRY_AFTER:
+                # still limited on the last try: surface the server's code and its hint, not "unreachable"
+                if wait <= _MAX_RETRY_AFTER and attempt < _RETRIES - 1:
                     raise _Retryable(f"HTTP 429 {code or ''}".strip(), wait=wait)
             elif status >= 500 and code != "CAPABILITY_UNAVAILABLE":
                 wait = _retry_after(resp_headers) if resp_headers.get("Retry-After") else None

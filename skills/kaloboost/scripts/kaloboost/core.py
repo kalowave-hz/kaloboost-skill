@@ -7,6 +7,7 @@ always allowed.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -17,7 +18,7 @@ from .errors import UsageError
 class Flag:
     name: str  # "--range"
     help: str = ""
-    kind: str = "str"  # str | int | flag | multi
+    kind: str = "str"  # str | int | float | flag | multi
     default: Any = None
     choices: tuple | None = None
     metavar: str | None = None
@@ -112,6 +113,13 @@ def parse_args(cmd: Command, tokens: list[str]) -> tuple[dict, list[str]]:
                     raw = int(raw)
                 except ValueError:
                     raise UsageError(f"{name} expects an integer, got '{raw}'") from None
+            if f.kind == "float":
+                try:
+                    raw = float(raw)
+                except ValueError:
+                    raise UsageError(f"{name} expects a number, got '{raw}'") from None
+                if not math.isfinite(raw):
+                    raise UsageError(f"{name} expects a finite number")
             if f.kind == "multi":
                 opts[f.dest] = (opts[f.dest] or []) + [raw]
             else:

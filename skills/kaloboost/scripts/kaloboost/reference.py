@@ -14,7 +14,7 @@ from . import __version__, onboarding, toon
 from .config import DEFAULT_BASE_URL, Config
 
 DESCRIPTION = (
-    "Kaloboost creator outreach for TikTok Shop sellers — shops, creator lookup, outreach tasks "
+    "Kaloboost creator outreach for TikTok Shop sellers — shops, creator lookup, YouTube / Instagram / Shopee creator search, outreach tasks "
     "(read, send, cancel), creator chat, collaborations, samples, content, affiliate orders, shop orders and returns, coupons, promotions, product diagnoses, platform campaigns, open collaboration settings, sample rules and products, shop / product / SKU performance, change events, webhooks"
 )
 
@@ -26,6 +26,8 @@ COMMAND_TABLE = [
     ("boost creator get <creator_oecuid...>", "profile, contact email/phone, followers, GMV band; --region"),
     ("boost creator changes", "creators of a region whose profile or metrics changed; --since"),
     ("boost resolve-job create|get|results", "async resolve of up to 10,000 handles / user ids"),
+    ("boost youtube-creator|instagram-creator|shopee-creator search", "find creators by filters: followers, metrics, contact channels (no --shop); --region (not Instagram)"),
+    ("boost youtube-creator|instagram-creator|shopee-creator filter-options", "countries, categories, interests, contact channels, sort fields the search accepts"),
     ("boost outreach list", "outreach tasks + send progress; --since"),
     ("boost outreach get <task_id>", "schedule, invitation products, commission"),
     ("boost outreach recipients <task_id>", "per-creator send result and failure reason"),
@@ -88,7 +90,7 @@ COMMAND_TABLE = [
 
 CONVENTIONS = [
     "Shop-level commands need --shop <shop_id> from `boost shops` (or `boost config set --shop`)",
-    "Lists take --limit (1-100) --cursor --all; follow the `More:` hint to page, it repeats the needed flags",
+    "Lists take --limit (1-100; creator search 1-200) --cursor --all; follow the `More:` hint to page, it repeats the needed flags",
     "--since/--from/--to take 30m | 24h | 7d | yyyy-MM-dd | ISO 8601 UTC",
     "Creator commands are per market: --region US (default) GB ID TH VN PH MY SG JP MX BR DE ES FR IT NL IE PL",
     "[write] commands only print the request; add --yes to send it after the user confirms",

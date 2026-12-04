@@ -1,6 +1,6 @@
 # kaloboost-skill
 
-Agent skill for [Kaloboost](https://www.kaloboost.com) — a TikTok Shop seller's creator outreach and shop operations: bound shops, shop authorization links, creator lookup, sending and canceling TikTok DMs / target invitations, per-creator results, chatting with creators, collaborations, free samples (including approving / rejecting sample applications) and the content posted for them, affiliate orders and attribution, full shop orders and returns, change events and webhooks.
+Agent skill for [Kaloboost](https://www.kaloboost.com) — a TikTok Shop seller's creator outreach and shop operations: bound shops, shop authorization links, creator lookup, YouTube / Instagram / Shopee creator search, sending and canceling TikTok DMs / target invitations, per-creator results, chatting with creators, collaborations, free samples (including approving / rejecting sample applications) and the content posted for them, affiliate orders and attribution, full shop orders and returns, change events and webhooks.
 
 The skill bundles a zero-dependency CLI (`boost`, Python 3.11+ stdlib only). Installing the skill is all it takes: the agent runs the CLI straight from the skill directory. It covers every endpoint of the Kaloboost OpenAPI v1.
 
@@ -63,6 +63,9 @@ Output is token-efficient TOON; add `--json` for raw JSON. Lists are cursor-page
 | `boost shops` | Bound shops (ids for `--shop`) and per-shop capabilities |
 | `boost creator resolve` / `get` / `changes` | Match creators, read profile and contact, region change feed |
 | `boost resolve-job create` / `get` / `results` | Async resolve of up to 10,000 creators |
+| `boost youtube-creator search` / `filter-options` | Find YouTube creators by filters (followers, views, engagement, audience, contact channels); `--region`, no `--shop` |
+| `boost instagram-creator search` / `filter-options` | Find Instagram creators by hashtags, followers, engagement, contact channels; no `--region` |
+| `boost shopee-creator search` / `filter-options` | Find Shopee creators by category, GMV, orders, clicks, orange tick; `--region` |
 | `boost outreach list` / `get` / `recipients` / `templates` | Outreach tasks, progress, per-creator results, templates |
 | `boost outreach products` / `upload-image` | Products usable in DMs / invitations, image upload for DM images |
 | `boost outreach create` / `cancel` | Send a DM / target invitation (content inline or from a template), stop unsent parts (`--yes`) |
@@ -97,7 +100,7 @@ Exit codes: `0` success, `1` error, `2` usage error.
 
 The repository also includes a stdio MCP server exposing every command except `config`
 as a tool, e.g. `shops`, `creator_resolve`, `outreach_list`, `sample_list`,
-`outreach_create` and `webhook_rotate_secret`. It shares the CLI's API client,
+`outreach_create`, `youtube_creator_search` and `webhook_rotate_secret`. It shares the CLI's API client,
 configuration and validation. The CLI remains usable with Python's standard library only;
 MCP dependencies are installed separately through the `mcp` extra.
 
@@ -156,7 +159,9 @@ ids use a string array, e.g. `creator_get({"ids":["<CREATOR_OECUID>"]})`; single
 commands take a named argument, e.g. `outreach_get({"outreach_task_id":"<ID>"})`.
 Tools return raw JSON under `data`, matching the CLI's `--json` mode; `json` and `file`
 (local file input) are not exposed. Lists return `next_cursor`; pass it back as `cursor`,
-or set `all: true`.
+or set `all: true`. Creator search tools (`youtube_creator_search`, `instagram_creator_search`,
+`shopee_creator_search`, and the matching `*_filter_options`) are read-only and company-scoped; list
+filters take string arrays, e.g. `youtube_creator_search({"region":"US","contact":["EMAIL"],"follower_count_min":10000})`.
 
 Write tools (`outreach_create`, `outreach_create_template`, `outreach_cancel`, `chat_send`, `sample_review`,
 `webhook_create/update/rotate_secret/test/replay`) send nothing without `yes: true`: they return
