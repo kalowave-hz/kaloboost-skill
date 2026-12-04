@@ -247,6 +247,8 @@ def test_json_single_page_is_raw_data_plus_page(env, capsys):
     (["shopee-creator", "search", "--region", "ID", "--orange-tick-kol", "yes"], "invalid value"),
     (["instagram-creator", "search", "--hashtag", ",".join(f"#t{i}" for i in range(11))], "at most 10"),
     (["instagram-creator", "search", "--limit", "201"], "--limit must be 1-200"),
+    (["instagram-creator", "search", "--limit", "0"], "--limit must be 1-200"),
+    (["instagram-creator", "search", "--creator", " , "], "gave no creator_id"),
     (["instagram-creator", "search", "--region", "US"], "unknown flag --region"),
 ])
 def test_local_validation_never_calls_api(env, capsys, argv, message):
@@ -410,3 +412,37 @@ def test_mcp_blank_region_rejected_without_api_call(env, name, arguments):
 def test_mcp_unknown_argument_rejected(env):
     result = _call("instagram_creator_search", {"region": "US"})
     assert result.is_error and env.requests == []
+
+
+def test_empty_or_unreadable_creator_file_is_usage_error(env, capsys, tmp_path):
+    empty = tmp_path / "empty.txt"
+    empty.write_text("# nothing here\n\n", encoding="utf-8")
+    assert main(["youtube-creator", "search", "--region", "US", "--file", str(empty)]) == 2
+    assert "gave no creator_id" in capsys.readouterr().out
+    utf16 = tmp_path / "ids16.txt"
+    utf16.write_text("UC1\nUC2\n", encoding="utf-16")
+    assert main(["youtube-creator", "search", "--region", "US", "--file", str(utf16)]) == 2
+    assert "not UTF-8" in capsys.readouterr().out
+    assert env.requests == []
+
+
+def test_filter_options_hint_names_only_supported_flags(env, capsys):
+    env.responses["/instagram-creators/filter-options"] = {"data": {"contact_channels": ["EMAIL"]}}
+    assert main(["instagram-creator", "filter-options"]) == 0
+    out = capsys.readouterr().out
+    assert "--contact" in out and "--category" not in out and "--region" not in out
+    env.responses["/shopee-creators/filter-options"] = {"data": {"regions": []}}
+    assert main(["shopee-creator", "filter-options"]) == 0
+    out = capsys.readouterr().out
+    assert "--category" in out and "--region" in out and "--contact" not in out
+
+
+@needs_mcp
+def test_mcp_infinite_percentage_is_parameter_error(env):
+    from kaloboost.mcp_server import TOOLS
+    from kaloboost.errors import UsageError
+    from kaloboost.commands.creator_search import instagram_body
+
+    with pytest.raises(UsageError, match="finite"):
+        instagram_body({"engagement_rate_min": float("inf")})
+    assert "instagram_creator_search" in TOOLS

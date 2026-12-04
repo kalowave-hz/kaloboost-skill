@@ -10,6 +10,7 @@ so the body is built only from the contract's fields. Results carry plain-text c
 from __future__ import annotations
 
 import decimal
+import math
 import shlex
 import time
 from dataclasses import dataclass, field
@@ -174,14 +175,22 @@ def _creator_ids(opts) -> list[str] | None:
             text = Path(path).expanduser().read_text(encoding="utf-8")
         except OSError as e:
             raise UsageError(f"cannot read --file {path}: {e.strerror or e}") from None
+        except UnicodeDecodeError:
+            raise UsageError(f"--file {path} is not UTF-8 text", ["Save the creator id list as UTF-8, one id per line"]) from None
         values += [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
-    return _values({"ids": values}, "ids", "--creator", cap=CREATOR_IDS_MAX)
+    ids = _values({"ids": values}, "ids", "--creator", cap=CREATOR_IDS_MAX)
+    if ids is None and (path or opts.get("creator")):
+        # an allow-list that came out empty must not turn into an unrestricted search
+        raise UsageError("--creator / --file gave no creator_id", ["Drop them to search without an allow-list"])
+    return ids
 
 
 def _number(value, flag: str, *, kind: str, max_value=None):
     if value is None:
         return None
     if kind == "float":
+        if not math.isfinite(float(value)):
+            raise UsageError(f"{flag} must be a finite number")
         d = decimal.Decimal(repr(float(value)))
         if d.as_tuple().exponent < -2:
             raise UsageError(f"{flag} takes at most 2 decimals, got {value}", ["Percentages: 3.5 means 3.5%"])
@@ -475,7 +484,11 @@ def filter_options(p: Platform):
                 rest[key] = value
         if rest:
             render.emit_detail("options", rest)
-        hints = [f"Use these values in `boost {p.noun} search` (category ids with --category, channels with --contact)"]
+        names = {f.name for f in p.flags}
+        how = [x for x, flag in (("category ids with --category", "--category"), ("channels with --contact", "--contact"),
+                                 ("countries with --region", "--region"), ("sort fields with --sort", "--sort"))
+               if flag in names]
+        hints = [f"Use these values in `boost {p.noun} search`: {', '.join(how)}"]
         if p.noun == "youtube-creator":
             hints.append("--follower-interest / --follower-purchase-intent take the ids above and need --period-days 90")
         render.emit_help(hints)
