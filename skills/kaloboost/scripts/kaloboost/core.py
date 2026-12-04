@@ -7,6 +7,7 @@ always allowed.
 
 from __future__ import annotations
 
+import decimal
 import math
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -25,6 +26,7 @@ class Flag:
     min: int | None = None  # int bounds: exposed as MCP schema minimum/maximum
     max: int | None = None
     required: bool = False  # CLI rejects a missing value; MCP lists the property in required
+    nonempty: bool = False  # multi only: MCP rejects an explicit [] (omitting the property stays fine)
 
     @property
     def dest(self) -> str:
@@ -114,12 +116,16 @@ def parse_args(cmd: Command, tokens: list[str]) -> tuple[dict, list[str]]:
                 except ValueError:
                     raise UsageError(f"{name} expects an integer, got '{raw}'") from None
             if f.kind == "float":
+                text = raw
                 try:
-                    raw = float(raw)
+                    raw = float(text)
                 except ValueError:
-                    raise UsageError(f"{name} expects a number, got '{raw}'") from None
+                    raise UsageError(f"{name} expects a number, got '{text}'") from None
                 if not math.isfinite(raw):
                     raise UsageError(f"{name} expects a finite number")
+                if decimal.Decimal(repr(raw)) != decimal.Decimal(text.strip()):
+                    # 100.000000000000001 would silently become 100.0
+                    raise UsageError(f"{name} '{text}' has more digits than a number can carry")
             if f.kind == "multi":
                 opts[f.dest] = (opts[f.dest] or []) + [raw]
             else:

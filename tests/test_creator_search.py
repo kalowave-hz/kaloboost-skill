@@ -248,7 +248,14 @@ def test_json_single_page_is_raw_data_plus_page(env, capsys):
     (["instagram-creator", "search", "--hashtag", ",".join(f"#t{i}" for i in range(11))], "at most 10"),
     (["instagram-creator", "search", "--limit", "201"], "--limit must be 1-200"),
     (["instagram-creator", "search", "--limit", "0"], "--limit must be 1-200"),
-    (["instagram-creator", "search", "--creator", " , "], "gave no creator_id"),
+    (["instagram-creator", "search", "--creator", " , "], "holds no value"),
+    (["instagram-creator", "search", "--contact", " , "], "--contact was given but holds no value"),
+    (["youtube-creator", "search", "--region", "US", "--category", ""], "--category was given"),
+    (["instagram-creator", "search", "--file", ""], "empty path"),
+    (["instagram-creator", "search", "--file", "~no-such-user-xyz/ids.txt"], "cannot read --file"),
+    (["youtube-creator", "search", "--region", "US", "--follower-gender", "MALE",
+      "--follower-gender-ratio-max", "100.000000000000001"], "more digits"),
+    (["instagram-creator", "search", "--engagement-rate-max", "21474836.48"], "at most 21474836.47"),
     (["instagram-creator", "search", "--region", "US"], "unknown flag --region"),
 ])
 def test_local_validation_never_calls_api(env, capsys, argv, message):
@@ -446,3 +453,18 @@ def test_mcp_infinite_percentage_is_parameter_error(env):
     with pytest.raises(UsageError, match="finite"):
         instagram_body({"engagement_rate_min": float("inf")})
     assert "instagram_creator_search" in TOOLS
+
+
+@needs_mcp
+@pytest.mark.parametrize("arguments", [{"creator": []}, {"contact": []}, {"hashtag": []}])
+def test_mcp_explicit_empty_list_rejected(env, arguments):
+    result = _call("instagram_creator_search", arguments)
+    assert result.is_error and result.structured_content["kind"] == "parameter"
+    assert env.requests == []
+
+
+@needs_mcp
+def test_mcp_engagement_maximum_in_schema(env):
+    props = _tools()["instagram_creator_search"].input_schema["properties"]
+    assert props["engagement_rate_max"]["anyOf"][0]["maximum"] == 21474836.47
+    assert props["creator"]["minItems"] == 1

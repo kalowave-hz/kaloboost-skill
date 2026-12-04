@@ -77,7 +77,8 @@ def create_server():
             if flag.default is None:
                 annotation = annotation | None
             fields[flag.dest] = (annotation, Field(default=flag.default, description=flag.help,
-                                                   ge=flag.min, le=flag.max))
+                                                   ge=flag.min, le=flag.max,
+                                                   min_length=1 if flag.nonempty else None))
         model = create_model(
             f"{name}Arguments", __config__=ConfigDict(extra="forbid", strict=True), **fields
         )

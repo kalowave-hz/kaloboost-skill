@@ -28,6 +28,7 @@ SEARCH_TIMEOUT = 40.0  # above the server's own 25s upstream deadline, so its an
 LIST_MAX = 100
 CREATOR_IDS_MAX = 10000
 HASHTAGS_MAX = 10
+ENGAGEMENT_MAX = 21474836.47  # contract maximum of engagement_rate_min/max
 PERIOD_DAYS = (90, 60, 28)
 DIRECTIONS = ("DESC", "ASC")
 BOOLS = ("true", "false")
@@ -71,7 +72,7 @@ def _common_head(region: str | None) -> list[Flag]:
         Flag("--keyword", "creator id or handle contains (case-insensitive)", metavar="TEXT"),
         Flag("--nickname", "nickname contains (case-insensitive)", metavar="TEXT"),
         Flag("--creator", f"only these creator_id values, repeatable or comma-separated (<= {CREATOR_IDS_MAX})",
-             kind="multi", default=[], metavar="CREATOR_ID"),
+             kind="multi", default=[], metavar="CREATOR_ID", nonempty=True),
         Flag("--file", "read more creator_id values from a file, one per line (# comments ok)", metavar="PATH"),
     ]
     return flags
@@ -93,7 +94,7 @@ def _common_tail(sorts: tuple, default_sort: str) -> list[Flag]:
 def _list_flag(name: str, what: str, values: tuple | None = None, cap: int = LIST_MAX) -> Flag:
     tail = f": {' '.join(values)}" if values else ""
     return Flag(f"--{name}", f"{what}, repeatable or comma-separated, matches any (<= {cap}){tail}",
-                kind="multi", default=[], metavar="VALUE")
+                kind="multi", default=[], metavar="VALUE", nonempty=True)
 
 
 YT_FLAGS = [
@@ -114,7 +115,7 @@ YT_FLAGS = [
     *_range("like-count", "likes in the period"),
     *_range("comment-count", "comments in the period"),
     *_range("video-count", "videos in the period"),
-    *_range("engagement-rate", "engagement rate", kind="float"),
+    *_range("engagement-rate", "engagement rate", kind="float", max_value=ENGAGEMENT_MAX),
     *_range("avg-view-count", "average views per video"),
     *_range("avg-like-count", "average likes per video"),
     *_range("avg-comment-count", "average comments per video"),
@@ -128,7 +129,7 @@ IG_FLAGS = [
                cap=HASHTAGS_MAX),
     _list_flag("contact", "has a contact in channel", IG_CONTACTS),
     *_range("follower-count", "followers"),
-    *_range("engagement-rate", "engagement rate", kind="float"),
+    *_range("engagement-rate", "engagement rate", kind="float", max_value=ENGAGEMENT_MAX),
     *_common_tail(IG_SORTS, "FOLLOWER_COUNT"),
 ]
 
@@ -157,6 +158,9 @@ def _values(opts, dest: str, flag: str, *, upper: bool = False, allowed: tuple |
     if upper:
         out = [v.upper() for v in out]
     if not out:
+        if raw:
+            # a filter that came out empty must not turn into a broader search
+            raise UsageError(f"{flag} was given but holds no value", [f"Drop {flag} to search without it"])
         return None
     if allowed:
         bad = [v for v in out if v not in allowed]
@@ -170,16 +174,18 @@ def _values(opts, dest: str, flag: str, *, upper: bool = False, allowed: tuple |
 def _creator_ids(opts) -> list[str] | None:
     values = list(opts.get("creator") or [])
     path = opts.get("file")
-    if path:
+    if path is not None:
+        if not str(path).strip():
+            raise UsageError("--file was given an empty path", ["Drop --file to search without an allow-list"])
         try:
             text = Path(path).expanduser().read_text(encoding="utf-8")
-        except OSError as e:
-            raise UsageError(f"cannot read --file {path}: {e.strerror or e}") from None
+        except (OSError, RuntimeError) as e:  # RuntimeError: `~unknown-user` can't be expanded
+            raise UsageError(f"cannot read --file {path}: {getattr(e, 'strerror', None) or e}") from None
         except UnicodeDecodeError:
             raise UsageError(f"--file {path} is not UTF-8 text", ["Save the creator id list as UTF-8, one id per line"]) from None
         values += [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
-    ids = _values({"ids": values}, "ids", "--creator", cap=CREATOR_IDS_MAX)
-    if ids is None and (path or opts.get("creator")):
+    ids = _values({"ids": values}, "ids", "--creator", cap=CREATOR_IDS_MAX) if values else None
+    if ids is None and (path is not None or opts.get("creator")):
         # an allow-list that came out empty must not turn into an unrestricted search
         raise UsageError("--creator / --file gave no creator_id", ["Drop them to search without an allow-list"])
     return ids
