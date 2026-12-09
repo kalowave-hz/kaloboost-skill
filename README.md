@@ -1,6 +1,6 @@
 # kaloboost-skill
 
-Agent skill for [Kaloboost](https://www.kaloboost.com) — a TikTok Shop seller's creator outreach and shop operations: bound shops, shop authorization links, creator lookup, YouTube / Instagram / Shopee creator search, sending and canceling TikTok DMs / target invitations, per-creator results, chatting with creators, collaborations, free samples (including approving / rejecting sample applications) and the content posted for them, affiliate orders and attribution, full shop orders and returns, change events and webhooks.
+Agent skill for [Kaloboost](https://www.kaloboost.com) — a TikTok Shop seller's creator outreach and shop operations: bound shops, shop authorization links, creator lookup, YouTube / Instagram / Shopee creator search, sending and canceling TikTok DMs / target invitations, per-creator results, chatting with creators, collaborations, free samples (including approving / rejecting sample applications) and the content posted for them, affiliate orders and attribution, full shop orders and returns, product details, change events and webhooks.
 
 The skill bundles a zero-dependency CLI (`boost`, Python 3.11+ stdlib only). Installing the skill is all it takes: the agent runs the CLI straight from the skill directory. It covers every endpoint of the Kaloboost OpenAPI v1.
 
@@ -88,6 +88,7 @@ Output is token-efficient TOON; add `--json` for raw JSON. Lists are cursor-page
 | `boost order list` | Affiliate orders by order time (≤90-day window) |
 | `boost shop-order list` | All orders of a shop with SLA deadlines and payment totals (≤90-day window) |
 | `boost shop-return list` | Shop returns, refunds, replacements, and seller to-dos (`--limit 10-50`) |
+| `boost product get` | One product of a shop: title, status, category, package, attributes, SKUs (price, sellable stock) |
 | `boost shop-auth create` | Generate a one-time TikTok Shop authorization link (`--region` or `--shop`) |
 | `boost attribution list` / `get` | Affiliate attribution per order line |
 | `boost event list` | Change events of a shop (kept 30 days) |

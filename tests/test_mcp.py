@@ -230,6 +230,24 @@ def test_coupon_promotion_diagnose_tools(env):
     assert env.requests[0][2]["status"] == "ONGOING"
 
 
+def test_product_get_tool(env):
+    assert "product_get" in TOOLS
+    env.responses["/products/p1"] = {"data": {"channel_product_id": "p1", "skus": []}, "request_id": "r"}
+
+    async def check():
+        async with Client(create_server()) as client:
+            tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+            assert tools["product_get"].annotations.read_only_hint
+            assert not tools["product_get"].annotations.destructive_hint
+            result = await client.call_tool("product_get", {"shop": "s", "PRODUCT_ID": "p1"})
+            assert result.structured_content == {"data": {"channel_product_id": "p1", "skus": []}}
+            bad = await client.call_tool("product_get", {"shop": "s", "PRODUCT_ID": "a%2F"})
+            assert bad.is_error
+
+    anyio.run(check)
+    assert [(r[1], r[2]) for r in env.requests] == [("/products/p1", {"shop_id": "s"})]
+
+
 def test_campaign_open_collab_tools(env):
     names = {"campaign_groups", "campaign_list", "campaign_get", "campaign_registered", "campaign_counts",
              "open_collab_settings", "open_collab_sample_rules"}

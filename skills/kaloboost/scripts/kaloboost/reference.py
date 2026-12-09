@@ -15,7 +15,7 @@ from .config import DEFAULT_BASE_URL, Config
 
 DESCRIPTION = (
     "Kaloboost creator outreach for TikTok Shop sellers — shops, creator lookup, YouTube / Instagram / Shopee creator search, outreach tasks "
-    "(read, send, cancel), creator chat, collaborations, samples, content, affiliate orders, shop orders and returns, coupons, promotions, product diagnoses, platform campaigns, open collaboration settings, sample rules and products, shop / product / SKU performance, change events, webhooks"
+    "(read, send, cancel), creator chat, collaborations, samples, content, affiliate orders, shop orders and returns, product details, coupons, promotions, product diagnoses, platform campaigns, open collaboration settings, sample rules and products, shop / product / SKU performance, change events, webhooks"
 )
 
 # (command, what) — the `what` column is deliberately terse; details live in --help
@@ -68,6 +68,7 @@ COMMAND_TABLE = [
     ("boost shop-return list", "returns / refunds of a shop, seller to-dos; --status --type --order (--limit 10-50)"),
     ("boost coupon list|get", "seller coupons of a shop: status, claim/redemption window, discount, usage (read-only)"),
     ("boost promotion list|get", "seller promotions of a shop: type, status, window, activity prices"),
+    ("boost product get <product_id>", "one product: title, status, category, package, attributes, SKUs (price, sellable stock)"),
     ("boost product diagnose", "TikTok listing diagnoses of 1-200 products: quality, issues, suggestions"),
     ("boost campaign groups|list|get", "TikTok platform campaigns a shop can join: eligibility, benefits, fees (read-only)"),
     ("boost campaign registered|counts", "platform campaigns the shop registered for, review counts"),

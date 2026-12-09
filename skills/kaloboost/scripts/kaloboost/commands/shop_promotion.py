@@ -1,5 +1,6 @@
-"""`boost coupon` / `boost promotion` / `boost product diagnose` — seller marketing tools and
-product diagnoses of a shop, read live from TikTok (nothing is stored in Kaloboost).
+"""`boost coupon` / `boost promotion` / `boost product diagnose` / `boost product get` — seller
+marketing tools, product diagnoses and single-product details of a shop, read live from TikTok
+(nothing is stored in Kaloboost).
 
 Coupons are read-only here: creating one is only possible in Seller Center.
 """
@@ -18,6 +19,7 @@ PROMOTION_TYPES = ("FIXED_PRICE", "DIRECT_DISCOUNT", "FLASHSALE", "SHIPPING_DISC
 PROMOTION_STATUSES = ("NOT_START", "ONGOING", "EXPIRED", "DEACTIVATED")
 PROMOTION_FIELDS = ("channel_promotion_id", "title", "type", "status", "begin_time", "end_time", "products")
 DIAGNOSE_FIELDS = ("channel_product_id", "listing_quality", "issues", "image_issues")
+PRODUCT_SKU_FIELDS = ("channel_sku_id", "seller_sku", "price", "inventory", "warehouses", "sales_attributes")
 PRODUCT_IDS_MIN, PRODUCT_IDS_MAX = 1, 200
 
 
@@ -238,6 +240,103 @@ def product_diagnose(cfg, opts, args):
     return 0
 
 
+# --- product get ------------------------------------------------------------------
+
+def _price(p) -> str | None:
+    if not isinstance(p, dict) or p.get("sale_price") is None:
+        return None
+    return f"{p['sale_price']} {p.get('currency') or ''}".strip()
+
+
+def _label(name, ident) -> str:
+    """Display name, else the id in brackets, else '?' — never the literal text 'None'."""
+    if name not in (None, ""):
+        return str(name)
+    if ident not in (None, ""):
+        return f"[{ident}]"
+    return "?"
+
+
+def _sku_row(s: dict) -> dict:
+    stock = [w for w in s.get("inventory") or [] if isinstance(w, dict)]
+    quantities = [w.get("quantity") for w in stock]
+    # A sum is only a total when every warehouse reported a quantity; otherwise it is unknown, not 0.
+    known = bool(stock) and all(isinstance(q, int) for q in quantities)
+    attrs = [f"{_label(a.get('name'), a.get('id'))}={_label(a.get('value_name'), a.get('value_id'))}"
+             for a in s.get("sales_attributes") or [] if isinstance(a, dict)]
+    return {
+        "channel_sku_id": s.get("channel_sku_id"),
+        "seller_sku": s.get("seller_sku"),
+        "price": _price(s.get("price")),
+        "inventory": sum(quantities) if known else None,
+        "warehouses": len(stock),
+        "sales_attributes": "; ".join(attrs) or None,
+    }
+
+
+def _weight(w) -> str | None:
+    if not isinstance(w, dict) or w.get("value") is None or w.get("unit") is None:
+        return None
+    return f"{w['value']} {w['unit']}"
+
+
+def _dimensions(d) -> str | None:
+    if not isinstance(d, dict) or any(d.get(k) is None for k in ("length", "width", "height", "unit")):
+        return None
+    return f"{d['length']}x{d['width']}x{d['height']} {d['unit']}"
+
+
+def _product_summary(p: dict) -> dict:
+    chain = [c.get("name") for c in p.get("category_chains") or [] if isinstance(c, dict) and c.get("name")]
+    attrs = []
+    for a in p.get("product_attributes") or []:
+        if not isinstance(a, dict):
+            continue
+        values = "|".join(_label(v.get("name"), v.get("id")) for v in a.get("values") or [] if isinstance(v, dict))
+        attrs.append(f"{_label(a.get('name'), a.get('id'))}: {values or '?'}")
+    description = p.get("description")
+    return {
+        "channel_product_id": p.get("channel_product_id"),
+        "title": p.get("title"),
+        "status": p.get("status"),
+        "category": " > ".join(chain) or None,
+        "main_images": len(p.get("main_images") or []),
+        "package_weight": _weight(p.get("package_weight")),
+        "package_dimensions": _dimensions(p.get("package_dimensions")),
+        "is_cod_allowed": p.get("is_cod_allowed"),
+        "attributes": attrs,
+        "description_chars": len(description) if isinstance(description, str) else None,
+        "skus": len(p.get("skus") or []),
+    }
+
+
+def product_get(cfg, opts, args):
+    shop = common.shop(cfg, opts)
+    if not args:
+        raise UsageError("product get takes a channel_product_id", ["boost product get <PRODUCT_ID> --shop <SHOP_ID>"])
+    product_id = _object_id(args[0], "product id")
+    env = api.request(cfg, "GET", f"/products/{product_id}", params={"shop_id": shop})
+    item = env.get("data") or {}
+    if opts.get("json"):
+        common.dump_json(item)
+        return 0
+    render.emit_detail("product", _product_summary(item))
+    skus = [s for s in item.get("skus") or [] if isinstance(s, dict)]
+    if skus:
+        render.emit_table("skus", [_sku_row(s) for s in skus], PRODUCT_SKU_FIELDS)
+    hints = [
+        "inventory = sellable quantity summed over the SKU's warehouses; price = sale_price + currency (null when "
+        "TikTok gives none)",
+        "status null = not confirmed, not a status; package_weight / package_dimensions null = unit not confirmed "
+        "(never assume one)",
+        "add --json for the description (raw HTML), main image urls (signed, they expire — don't keep them), "
+        "category ids and per-warehouse stock",
+        "Read-only: creating or editing products is not available through Kaloboost",
+    ]
+    render.emit_help(hints)
+    return 0
+
+
 COMMANDS = [
     Command(
         path="coupon list",
@@ -298,6 +397,18 @@ COMMANDS = [
         pos_max=1,
         examples=[
             "boost product diagnose --shop <SHOP_ID> --products <id,id>",
+        ],
+    ),
+    Command(
+        path="product get",
+        summary="One product of a shop, live from TikTok: title, status, category, package, attributes, SKUs "
+                "(price, sellable stock, sales attributes); read-only",
+        handler=product_get,
+        flags=[common.shop_flag()],
+        positional="PRODUCT_ID", pos_min=1, pos_max=1,
+        examples=[
+            "boost product get <PRODUCT_ID> --shop <SHOP_ID>",
+            "boost product get <PRODUCT_ID> --shop <SHOP_ID> --json",
         ],
     ),
 ]
