@@ -248,30 +248,42 @@ def _price(p) -> str | None:
     return f"{p['sale_price']} {p.get('currency') or ''}".strip()
 
 
+def _label(name, ident) -> str:
+    """Display name, else the id in brackets, else '?' — never the literal text 'None'."""
+    if name not in (None, ""):
+        return str(name)
+    if ident not in (None, ""):
+        return f"[{ident}]"
+    return "?"
+
+
 def _sku_row(s: dict) -> dict:
     stock = [w for w in s.get("inventory") or [] if isinstance(w, dict)]
-    quantities = [w.get("quantity") for w in stock if isinstance(w.get("quantity"), int)]
-    attrs = [f"{a.get('name')}={a.get('value_name')}" for a in s.get("sales_attributes") or [] if isinstance(a, dict)]
+    quantities = [w.get("quantity") for w in stock]
+    # A sum is only a total when every warehouse reported a quantity; otherwise it is unknown, not 0.
+    known = bool(stock) and all(isinstance(q, int) for q in quantities)
+    attrs = [f"{_label(a.get('name'), a.get('id'))}={_label(a.get('value_name'), a.get('value_id'))}"
+             for a in s.get("sales_attributes") or [] if isinstance(a, dict)]
     return {
         "channel_sku_id": s.get("channel_sku_id"),
         "seller_sku": s.get("seller_sku"),
         "price": _price(s.get("price")),
-        "inventory": sum(quantities) if quantities else None,
+        "inventory": sum(quantities) if known else None,
         "warehouses": len(stock),
         "sales_attributes": "; ".join(attrs) or None,
     }
 
 
 def _weight(w) -> str | None:
-    if not isinstance(w, dict):
+    if not isinstance(w, dict) or w.get("value") is None or w.get("unit") is None:
         return None
-    return f"{w.get('value')} {w.get('unit')}"
+    return f"{w['value']} {w['unit']}"
 
 
 def _dimensions(d) -> str | None:
-    if not isinstance(d, dict):
+    if not isinstance(d, dict) or any(d.get(k) is None for k in ("length", "width", "height", "unit")):
         return None
-    return f"{d.get('length')}x{d.get('width')}x{d.get('height')} {d.get('unit')}"
+    return f"{d['length']}x{d['width']}x{d['height']} {d['unit']}"
 
 
 def _product_summary(p: dict) -> dict:
@@ -280,8 +292,8 @@ def _product_summary(p: dict) -> dict:
     for a in p.get("product_attributes") or []:
         if not isinstance(a, dict):
             continue
-        values = "|".join(str(v.get("name")) for v in a.get("values") or [] if isinstance(v, dict))
-        attrs.append(f"{a.get('name')}: {values}")
+        values = "|".join(_label(v.get("name"), v.get("id")) for v in a.get("values") or [] if isinstance(v, dict))
+        attrs.append(f"{_label(a.get('name'), a.get('id'))}: {values or '?'}")
     description = p.get("description")
     return {
         "channel_product_id": p.get("channel_product_id"),

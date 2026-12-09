@@ -1324,6 +1324,24 @@ def test_product_get_unconfirmed_values_stay_null(capsys, env):
     assert "skus[" not in out  # no SKU table when there are none
 
 
+def test_product_get_partial_values_are_not_shown_as_known(capsys, env):
+    item = dict(PRODUCT_DETAIL,
+                package_weight={"value": None, "unit": "KILOGRAM"},
+                package_dimensions={"length": "10", "width": "5", "height": None, "unit": "CENTIMETER"},
+                product_attributes=[{"id": "100392", "name": None, "values": [{"id": "9", "name": None}]}],
+                skus=[{"channel_sku_id": "1729000000000000003", "seller_sku": "X", "price": None,
+                       "inventory": [{"warehouse_id": "w1", "quantity": 0}, {"warehouse_id": "w2", "quantity": None}],
+                       "sales_attributes": [{"id": "100000", "name": None, "value_id": "7", "value_name": None}]}])
+    env.responses["/products/p2"] = {"data": item, "request_id": "r"}
+    code, out = run(capsys, "product", "get", "p2", "--shop", "s")
+    assert code == 0, out
+    assert "None" not in out  # never the literal Python text
+    assert "package_weight: null" in out and "package_dimensions: null" in out
+    assert "[100392]: [9]" in out  # unnamed attribute falls back to ids
+    # one warehouse unknown -> stock unknown (null), not a misleading 0 for 2 warehouses
+    assert '"1729000000000000003",X,null,null,2,[100000]=[7]' in out
+
+
 def test_product_get_json_is_raw(capsys, env):
     env.responses["/products/1732052184829694361"] = {"data": PRODUCT_DETAIL, "request_id": "r"}
     code, out = run(capsys, "product", "get", "1732052184829694361", "--shop", "s", "--json")
