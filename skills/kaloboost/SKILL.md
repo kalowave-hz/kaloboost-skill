@@ -8,11 +8,11 @@ description: >
   outreach progress and per-creator results, read and reply to creator chats (TikTok Shop
   站内信), collaboration status, free samples and approving / rejecting sample applications,
   creator videos and metrics, affiliate orders and commission, full shop orders and SLA deadlines,
-  shop returns / refunds / replacements, coupons and promotions, TikTok platform campaigns and
+  shop returns / refunds / replacements, product details (title, category, SKUs, price, stock), coupons and promotions, TikTok platform campaigns and
   open collaboration (settings, free-sample rules, products and commission — including changing open collaboration settings / sample rules and adding / removing products), TikTok Shop Analytics
   (shop GMV / orders / traffic, product and SKU sales rankings), generating TikTok Shop authorization
   links, change events and webhooks — 达人建联、发私信/定向邀约、建联进度、取消建联、找达人（YouTube/Instagram/Shopee 按条件搜达人、筛选项）、邮件建联、达人聊天/站内信收发、
-  合作状态、寄样/申样、审核申样、达人视频、联盟订单、佣金归因、店铺全量订单与超时预警、退货/退款/换货、
+  合作状态、寄样/申样、审核申样、达人视频、联盟订单、佣金归因、店铺全量订单与超时预警、退货/退款/换货、商品详情（SKU 价格与库存）、
   平台活动（Campaign）报名资格与已报名活动、公开合作设置/免费样品规则/公开合作商品与佣金（含修改公开合作设置/样品规则、添加/移除商品）、
   店铺经营数据（GMV、订单、流量）与商品/SKU 销售排行、生成绑店授权链接、事件推送.
   Runs via the bundled `boost` CLI (Python, zero install); use it even if the user never
@@ -117,6 +117,7 @@ names what the account still needs) — another credential won't fix them.
 | `boost shop-auth create` | authorization link for the shop owner: bind a new shop (--region) or re-authorize a bound one (--shop) |
 | `boost coupon list` / `get <id>` | seller coupons of a shop: status, claim/redemption window, discount, usage; read-only (create in Seller Center) |
 | `boost promotion list` / `get <id>` | seller promotions of a shop: type, status, window, activity prices |
+| `boost product get <product_id>` | one product of a shop: title, status, category, package, attributes, SKUs (price, sellable stock) |
 | `boost product diagnose` | TikTok listing diagnoses of 1-200 products: quality, issues, suggestions |
 | `boost campaign groups` / `list --group <id>` / `get <id> --type` | TikTok platform campaigns a shop can see: invited, eligibility, benefits, fees; read-only (register in Seller Center) |
 | `boost campaign registered` / `counts` | platform campaigns the shop registered for: status, registration / review counts |
@@ -242,6 +243,14 @@ following up after an invitation or sample. (Bulk first contact is `outreach cre
 - Nothing marks a conversation read except `boost chat read`; reading or listing doesn't. Leave
   conversations unread, and don't star / archive, unless the user asks — the merchant's team uses
   those states in the Kaloboost inbox.
+- **Shops that can read chats but not send**: on some shops `boost shops` lists `CHAT`, and
+  `chat list`, `chat counts`, `chat messages`, `chat read` and `chat status` work, but `chat open`,
+  `chat send` and `chat upload-image` answer 422 `SHOP_NOT_API_AUTHORIZED`. That shop needs to
+  complete the TikTok Shop API authorization first: give the shop owner a link with
+  `boost shop-auth create --shop S`, tell the user, and don't retry or look for another way to send.
+  On these shops `chat messages` only returns the latest messages of recent conversations (no older
+  pages); a conversation that is no longer among the recent ones answers 404 — check it with
+  `chat list` instead of retrying.
 - **Retrying a send**: if it fails with "may already have been sent" (`OUTCOME_UNKNOWN`) or a
   network error, run `chat messages` first; if the message isn't there, rerun the identical command
   with the same `--idempotency-key`. Only `NOT_SUBMITTED` is safe to rerun straight away. Never
@@ -319,12 +328,13 @@ Generates a TikTok Shop authorization URL (`--region <CC>` to bind a new shop; `
 - **How to confirm completion**: for a new shop, check `boost shops`. For re-authorization, rerun the previously failing call (e.g. `boost shop-order list` over a short window) — `SHOP_ORDERS` in `boost shops` can already appear when scopes are unknown or a token expired, so it is not proof of re-authorization. Poll roughly every 30s and stop 10 minutes after `expires_at`.
 - **Risk & side effects**: TikTok's authorization page shows only the app name, not the company — confirm the owner before sending, as once bound the shop's orders and returns are immediately visible to this company's key holders and enabled agents. Binding or re-authorizing switches the caller's active shop in the Kaloboost web console and assigns the shop to the caller. Opening the link does **not** sign the owner into Kaloboost.
 
-## Coupons, promotions, and product diagnoses
+## Coupons, promotions, product details and diagnoses
 
-Three read-only views of a shop's seller marketing tools, live from TikTok (nothing stored in Kaloboost):
+Read-only views of a shop's seller marketing tools and products, live from TikTok (nothing stored in Kaloboost):
 
 - `boost coupon list` (alias `coupons`) — seller coupons: status, claim window, redemption window, discount, usage.
 - `boost promotion list` (alias `promotions`) — seller-created promotions (discounts, flash sales, shipping discounts, bundles, gifts — not TikTok platform campaigns): type, status, time window, products.
+- `boost product get <product_id>` — one product: title, description, status, category chain, main images, package weight / dimensions, attributes, cash on delivery, and every SKU's seller SKU, sale price, sellable stock per warehouse and sales attributes.
 - `boost product diagnose --products <id,id,...>` — TikTok's own listing diagnoses for 1-200 products of a shop.
 
 ### Coupons & promotions
@@ -334,6 +344,15 @@ Three read-only views of a shop's seller marketing tools, live from TikTok (noth
 - **Expiry checks**: look at `status` together with `claim_end_time` (end of the claim window). A coupon whose `redemption.type` is `RELATIVE` has **no absolute expiry** — buyers redeem within `relative_days` of claiming; only `ABSOLUTE` redemptions have a `redemption.end_time`.
 - **Money**: coupon amounts carry ISO currency (`IDR`/`MYR`/`THB`/`VND`/`PHP`/…); promotion activity prices carry whatever currency TikTok returns, as-is.
 - **Pass-through objects**: a promotion's `discount` configuration and `participation_limit` are raw TikTok sub-objects, forwarded unchanged — do not assume a fixed shape inside them; `UNMAPPED` type/status means TikTok added a value, the raw one is in `channel_type`/`channel_status`.
+
+### Product details
+
+- **Availability**: per shop, `PRODUCT_DETAIL` in `boost shops`; no market list and no extra authorization permission needed. A shop can still answer 422 `SHOP_NOT_API_AUTHORIZED` even when `PRODUCT_DETAIL` was listed — ask the shop owner to re-authorize with `boost shop-auth create --shop <shop_id>`, then try again; don't retry right away. `CAPABILITY_UNAVAILABLE` means the feature is not open for this key / environment yet.
+- **Errors**: 404 = the product does not exist or is not in this shop (check the id and `--shop`); 403 `SHOP_NOT_AUTHORIZED` = the shop is not one of this key's bound shops (`boost shops`); 429 = slow down and query one shop at a time.
+- **One product per call**: there is no product list or batch read here, and nothing to create or edit products. Product ids come from the user, `boost outreach products`, `boost open-collab list`, `boost product-performance` or orders.
+- **`null` is "not confirmed", not a value**: `status` only carries values Kaloboost has confirmed (e.g. `ACTIVATE`) and is `null` otherwise — say the status is unknown, don't report it as inactive. `package_weight` / `package_dimensions` are `null` as a whole when the unit is not confirmed; never assume a unit or report 0. `is_cod_allowed` can be `null` (unknown). Empty arrays mean none.
+- **SKUs**: `price.sale_price` is a decimal string with its `currency` (`price` can be `null`); `inventory[]` is the sellable quantity per `warehouse_id` — the table sums it per SKU. `sales_attributes[]` are the SKU's variant values (colour, size, …).
+- **Images & description**: `main_images[].url` are signed links that expire — show them, don't store them. `description` is the raw HTML (`--json`).
 
 ### Product diagnoses
 

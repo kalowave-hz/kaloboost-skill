@@ -1263,6 +1263,122 @@ def test_product_diagnose_validates_locally(capsys, env):
     assert env.requests == []
 
 
+# --- product detail ------------------------------------------------------------
+
+PRODUCT_DETAIL = {
+    "channel_product_id": "1732052184829694361", "title": "Glow Serum 30ml",
+    "description": "<p>Brightening serum</p>", "status": "ACTIVATE",
+    "category_chains": [
+        {"id": "600001", "parent_id": "0", "name": "Beauty & Personal Care", "is_leaf": False},
+        {"id": "601450", "parent_id": "600001", "name": "Skincare", "is_leaf": True},
+    ],
+    "main_images": [{"url": "https://p16.example/img.jpg?x-expires=1", "width": 800, "height": 800}],
+    "package_weight": {"value": "0.25", "unit": "KILOGRAM"},
+    "package_dimensions": {"length": "10", "width": "5", "height": "3", "unit": "CENTIMETER"},
+    "product_attributes": [{"id": "100392", "name": "Skin Type", "values": [
+        {"id": "1", "name": "Oily"}, {"id": "2", "name": "Dry"}]}],
+    "is_cod_allowed": True,
+    "skus": [
+        {"channel_sku_id": "1729000000000000001", "seller_sku": "GS-30-A",
+         "price": {"sale_price": "19.90", "currency": "USD"},
+         "inventory": [{"warehouse_id": "w1", "quantity": 120}, {"warehouse_id": "w2", "quantity": 53}],
+         "sales_attributes": [{"id": "100000", "name": "Color", "value_id": "7", "value_name": "Rose"}]},
+        {"channel_sku_id": "1729000000000000002", "seller_sku": None, "price": None,
+         "inventory": [], "sales_attributes": []},
+    ],
+}
+
+
+def test_product_get_resolves():
+    from kaloboost.cli import _resolve
+
+    assert _resolve(["product", "get", "1"])[0].path == "product get"
+
+
+def test_product_get_request_and_render(capsys, env):
+    env.responses["/products/1732052184829694361"] = {"data": PRODUCT_DETAIL, "request_id": "r"}
+    code, out = run(capsys, "product", "get", "1732052184829694361", "--shop", "s")
+    assert code == 0, out
+    method, path, query, _, body = env.requests[0]
+    assert (method, path, query, body) == ("GET", "/products/1732052184829694361", {"shop_id": "s"}, None)
+    assert "channel_product_id: \"1732052184829694361\"" in out
+    assert "status: ACTIVATE" in out
+    assert "Beauty & Personal Care > Skincare" in out
+    assert "package_weight: 0.25 KILOGRAM" in out and "package_dimensions: 10x5x3 CENTIMETER" in out
+    assert "Skin Type: Oily|Dry" in out
+    assert "skus[2]{channel_sku_id,seller_sku,price,inventory,warehouses,sales_attributes}:" in out
+    assert '"1729000000000000001",GS-30-A,19.90 USD,173,2,Color=Rose' in out  # stock summed over warehouses
+    assert '"1729000000000000002",null,null,null,0,null' in out
+    assert "status null = not confirmed" in out
+
+
+def test_product_get_unconfirmed_values_stay_null(capsys, env):
+    item = dict(PRODUCT_DETAIL, status=None, package_weight=None, package_dimensions=None, is_cod_allowed=None,
+                skus=[], category_chains=[], main_images=[], product_attributes=[], description=None)
+    env.responses["/products/p1"] = {"data": item, "request_id": "r"}
+    code, out = run(capsys, "product", "get", "p1", "--shop", "s")
+    assert code == 0, out
+    for line in ("status: null", "package_weight: null", "package_dimensions: null", "is_cod_allowed: null",
+                 "category: null", "skus: 0"):
+        assert line in out, line
+    assert "skus[" not in out  # no SKU table when there are none
+
+
+def test_product_get_json_is_raw(capsys, env):
+    env.responses["/products/1732052184829694361"] = {"data": PRODUCT_DETAIL, "request_id": "r"}
+    code, out = run(capsys, "product", "get", "1732052184829694361", "--shop", "s", "--json")
+    assert code == 0
+    assert json.loads(out) == PRODUCT_DETAIL
+
+
+def test_product_get_validates_locally(capsys, env):
+    for argv in (["a%2Fb"], ["x" * 65], []):
+        code, out = run(capsys, "product", "get", *argv, "--shop", "s")
+        assert code == 2, (argv, out)
+    assert env.requests == []
+
+
+def test_product_get_errors(capsys, env):
+    env.responses["/products/p404"] = err(404, "RESOURCE_NOT_FOUND")
+    code, out = run(capsys, "product", "get", "p404", "--shop", "s")
+    assert code == 1 and "RESOURCE_NOT_FOUND" in out and "Check the id" in out
+    assert len(env.requests) == 1  # a 404 is not retried
+
+    env.responses["/products/p422"] = err(422, "CHANNEL_NOT_AVAILABLE", "shop_id", "SHOP_NOT_API_AUTHORIZED")
+    code, out = run(capsys, "product", "get", "p422", "--shop", "s")
+    assert code == 1 and "SHOP_NOT_API_AUTHORIZED" in out and "boost shop-auth create --shop" in out
+
+    env.responses["/products/p403"] = err(403, "SHOP_NOT_AUTHORIZED", "shop_id", "NOT_BOUND")
+    code, out = run(capsys, "product", "get", "p403", "--shop", "s")
+    assert code == 1 and "boost shops" in out
+
+    env.responses["/products/p503"] = err(503, "CAPABILITY_UNAVAILABLE", "product_detail", "UNAVAILABLE")
+    before = len(env.requests)
+    code, out = run(capsys, "product", "get", "p503", "--shop", "s")
+    assert code == 1 and "boost capabilities" in out
+    assert len(env.requests) == before + 1  # capability errors are not retried
+
+
+def test_chat_messages_404_points_to_recent_conversations(capsys, env):
+    env.responses["/chat/conversations/c9/messages"] = err(404, "RESOURCE_NOT_FOUND")
+    code, out = run(capsys, "chat", "messages", "c9", "--shop", "s")
+    assert code == 1
+    assert "only recent conversations" in out and "boost chat list --shop s" in out
+
+
+def test_chat_writes_explain_what_still_works_without_api_authorization(capsys, env):
+    rejected = err(422, "CHANNEL_NOT_AVAILABLE", "shop_id", "SHOP_NOT_API_AUTHORIZED")
+    env.responses["/chat/conversations"] = rejected
+    code, out = run(capsys, "chat", "open", "oec1", "--shop", "s")
+    assert code == 1 and "boost shop-auth create --shop" in out and "can be listed, read" in out
+    env.responses["/chat/conversations/c1/messages"] = rejected
+    code, out = run(capsys, "chat", "send", "c1", "--shop", "s", "--text", "Hi", "--yes")
+    assert code == 1 and "can be listed, read" in out
+    env.responses["/chat/conversations/c1/messages"] = err(422, "PLATFORM_REJECTED", "content", "RISK")
+    code, out = run(capsys, "chat", "send", "c1", "--shop", "s", "--text", "Hi", "--yes")
+    assert code == 1 and "can be listed, read" not in out  # only the authorization rejection gets the note
+
+
 # --- platform campaigns / open collaboration (WP-24 batch 2) -------------------
 
 CAMPAIGN_GROUP = {

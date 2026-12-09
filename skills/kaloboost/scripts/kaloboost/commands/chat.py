@@ -34,6 +34,18 @@ CONVERSATION_FIELDS = ("conversation_id", "username", "unread_count", "creator_i
 MESSAGE_FIELDS = ("created_at", "sender_role", "sender_id", "msg_type", "text", "message_id")
 
 _WRITE_LIMIT_HINT = "Chat writes (open, send, upload-image, read, status) share 1 call/s — run them one at a time"
+_SEND_NEEDS_API_AUTH_HINT = ("If `boost shops` still lists CHAT for this shop, its conversations can be listed, read, "
+                             "marked read and starred / archived; starting a conversation, sending and image upload "
+                             "need the API authorization first — tell the user instead of retrying")
+_RECENT_ONLY_HINT = ("On some shops only recent conversations (and only their latest messages) can be read — a "
+                     "conversation outside them answers 404: check it is still listed with `boost chat list --shop {shop}`; "
+                     "don't retry in a loop")
+
+
+def _needs_api_auth(e: BoostError) -> None:
+    """Some shops can read chats but not start / send: add what still works to the reauthorize hint."""
+    if "SHOP_NOT_API_AUTHORIZED" in str(e):
+        e.help_lines.append(_SEND_NEEDS_API_AUTH_HINT)
 
 
 def _q(value: str) -> str:
@@ -127,9 +139,14 @@ def _text(m: dict):
 def messages(cfg, opts, args):
     shop = common.shop(cfg, opts)
     conversation = args[0]
-    rows, cursor, pages = common.fetch_pages(
-        cfg, f"/chat/conversations/{_q(conversation)}/messages", {"shop_id": shop}, opts, max_limit=MESSAGES_MAX,
-    )
+    try:
+        rows, cursor, pages = common.fetch_pages(
+            cfg, f"/chat/conversations/{_q(conversation)}/messages", {"shop_id": shop}, opts, max_limit=MESSAGES_MAX,
+        )
+    except BoostError as e:
+        if str(e).startswith("RESOURCE_NOT_FOUND"):
+            e.help_lines.append(_RECENT_ONLY_HINT.format(shop=shop))
+        raise
     if opts.get("json"):
         common.dump_json({"data": rows, "next_cursor": cursor})
         return 0
@@ -157,7 +174,11 @@ def messages(cfg, opts, args):
 def open_conversation(cfg, opts, args):
     shop = common.shop(cfg, opts)
     body = _with_operator({"shop_id": shop, "creator_oecuid": args[0]}, opts)
-    data = _write(cfg, opts, "POST", "/chat/conversations", body).get("data") or {}
+    try:
+        data = _write(cfg, opts, "POST", "/chat/conversations", body).get("data") or {}
+    except BoostError as e:
+        _needs_api_auth(e)
+        raise
     if opts.get("json"):
         common.dump_json(data)
         return 0
@@ -250,6 +271,7 @@ def send(cfg, opts, args):
         if e.kind == "network" and e.submission is None:
             e.help_lines.insert(0, f"It may have been sent — check `boost chat messages {conversation} --shop {shop}` "
                                    "before retrying")
+        _needs_api_auth(e)
         raise
     if env is None:
         return 0
@@ -293,6 +315,7 @@ def upload_image(cfg, opts, args):
     except BoostError as e:
         if e.kind == "network" and e.submission is None:
             e.help_lines.append(f"Rerun the identical command with --idempotency-key {shlex.quote(key)} so it uploads at most once")
+        _needs_api_auth(e)
         raise
     data = env.get("data") or {}
     if opts.get("json"):
