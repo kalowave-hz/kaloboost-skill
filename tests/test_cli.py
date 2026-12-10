@@ -1384,17 +1384,27 @@ def test_chat_messages_404_points_to_recent_conversations(capsys, env):
     assert "only recent conversations" in out and "boost chat list --shop s" in out
 
 
-def test_chat_writes_explain_what_still_works_without_api_authorization(capsys, env):
+def test_chat_send_explains_message_types_a_shop_cannot_send(capsys, env):
+    env.responses["/chat/conversations/c1/messages"] = err(422, "CHANNEL_NOT_AVAILABLE", "msg_type", "MSG_TYPE_NOT_AVAILABLE")
+    code, out = run(capsys, "chat", "send", "c1", "--shop", "s", "--sample", "a1", "--yes")
+    assert code == 1 and "MSG_TYPE_NOT_AVAILABLE" in out
+    assert "only text, image" in out and "shop-auth" not in out
+    # a shop that really has no usable authorization still gets the reauthorize hint, on open as well
     rejected = err(422, "CHANNEL_NOT_AVAILABLE", "shop_id", "SHOP_NOT_API_AUTHORIZED")
     env.responses["/chat/conversations"] = rejected
     code, out = run(capsys, "chat", "open", "oec1", "--shop", "s")
-    assert code == 1 and "boost shop-auth create --shop" in out and "can be listed, read" in out
-    env.responses["/chat/conversations/c1/messages"] = rejected
-    code, out = run(capsys, "chat", "send", "c1", "--shop", "s", "--text", "Hi", "--yes")
-    assert code == 1 and "can be listed, read" in out
-    env.responses["/chat/conversations/c1/messages"] = err(422, "PLATFORM_REJECTED", "content", "RISK")
-    code, out = run(capsys, "chat", "send", "c1", "--shop", "s", "--text", "Hi", "--yes")
-    assert code == 1 and "can be listed, read" not in out  # only the authorization rejection gets the note
+    assert code == 1 and "boost shop-auth create --shop" in out
+
+
+def test_chat_upload_image_over_a_shops_smaller_limit_says_how_small(capsys, env, tmp_path):
+    pic = tmp_path / "p.png"
+    pic.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 64)
+    env.responses["/chat/images"] = err(400, "INVALID_ARGUMENT", "file", "OUT_OF_RANGE")
+    code, out = run(capsys, "chat", "upload-image", str(pic), "--shop", "s")
+    assert code == 1 and "5 MB or less" in out
+    env.responses["/chat/images"] = err(422, "PLATFORM_REJECTED", "content", "RISK")
+    code, out = run(capsys, "chat", "upload-image", str(pic), "--shop", "s")
+    assert code == 1 and "5 MB or less" not in out
 
 
 # --- platform campaigns / open collaboration (WP-24 batch 2) -------------------

@@ -142,6 +142,9 @@ _SHOP_HINTS = {
 _CHANNEL_HINTS = {
     "SHOP_NOT_API_AUTHORIZED": "Ask the merchant to (re)authorize TikTok Shop Open API for this shop: "
     "`boost shop-auth create --shop <SHOP_ID>` gives a link for the shop owner; don't retry until they have",
+    "MSG_TYPE_NOT_AVAILABLE": "This shop can't send this kind of chat message — on some shops only text, image, "
+    "product card (one --product) and target collaboration card (--collab) can be sent; send one of those instead, "
+    "don't retry the same type",
     "SHOP_NOT_CONNECTED": "The shop's TikTok authorization is not usable — reauthorize it in Kaloboost; don't retry",
     "SHOP_CREDENTIAL_UNAVAILABLE": "The shop has neither a usable cookie session nor an active TikTok API "
     "authorization — ask the merchant to re-authorize it in Kaloboost (`boost shop-auth create --shop <SHOP_ID>` "
