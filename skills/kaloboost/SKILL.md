@@ -249,8 +249,8 @@ following up after an invitation or sample. (Bulk first contact is `outreach cre
   - `chat messages` only returns the latest messages of recent conversations (no older pages); a
     conversation that is no longer among the recent ones answers 404 — check it with `chat list`
     instead of retrying.
-  - `chat send` takes text, image, one product card and a target collaboration card; a sample card
-    (`--sample`) or a text-with-image / text-with-products card answers 422
+  - `chat send` takes text, image and one product card; a target collaboration card (`--collab`),
+    a sample card (`--sample`) or a text-with-image / text-with-products card answers 422
     `MSG_TYPE_NOT_AVAILABLE` — send the text and the image / product card as separate messages.
   - `chat upload-image` takes at most 5 MB (400 `file` `OUT_OF_RANGE` above that) and can take
     15 seconds or more.
