@@ -100,7 +100,7 @@ names what the account still needs) — another credential won't fix them.
 | `boost chat counts` | how many conversations are unread / unreplied / archived |
 | `boost chat open <creator_oecuid>` | get or start the conversation with a creator → `conversation_id` (sends nothing) |
 | `boost chat messages <conversation_id>` | a conversation's messages, sender role (CREATOR / MERCHANT / UNKNOWN) |
-| `boost chat upload-image <path>` | JPG/PNG/GIF/WebP (≤10 MB) → url, width, height for chat images |
+| `boost chat upload-image <path>` | JPG/PNG/GIF/WebP (≤10 MB; ≤5 MB on some shops) → url, width, height for chat images |
 | `boost chat send <conversation_id>` | `[write]` reply: text, image, product card, text + image/products card, invitation or sample card |
 | `boost chat read <conversation_id...>` | mark conversations read (only when the user asks) |
 | `boost chat status <conversation_id>` | star / unstar / archive a conversation (only when the user asks) |
@@ -243,14 +243,22 @@ following up after an invitation or sample. (Bulk first contact is `outreach cre
 - Nothing marks a conversation read except `boost chat read`; reading or listing doesn't. Leave
   conversations unread, and don't star / archive, unless the user asks — the merchant's team uses
   those states in the Kaloboost inbox.
-- **Shops that can read chats but not send**: on some shops `boost shops` lists `CHAT`, and
-  `chat list`, `chat counts`, `chat messages`, `chat read` and `chat status` work, but `chat open`,
-  `chat send` and `chat upload-image` answer 422 `SHOP_NOT_API_AUTHORIZED`. That shop needs to
-  complete the TikTok Shop API authorization first: give the shop owner a link with
-  `boost shop-auth create --shop S`, tell the user, and don't retry or look for another way to send.
-  On these shops `chat messages` only returns the latest messages of recent conversations (no older
-  pages); a conversation that is no longer among the recent ones answers 404 — check it with
-  `chat list` instead of retrying.
+- **Shops with a narrower chat**: every shop that lists `CHAT` in `boost shops` can list, read, open,
+  send and upload. On some of them a few things differ — don't try to tell the shops apart, just
+  act on the answer:
+  - `chat messages` only returns the latest messages of recent conversations (no older pages); a
+    conversation that is no longer among the recent ones answers 404 — check it with `chat list`
+    instead of retrying.
+  - `chat send` takes text, image and one product card; a target collaboration card (`--collab`),
+    a sample card (`--sample`) or a text-with-image / text-with-products card answers 422
+    `MSG_TYPE_NOT_AVAILABLE` — send the text and the image / product card as separate messages.
+  - `chat upload-image` takes at most 5 MB (400 `file` `OUT_OF_RANGE` above that) and can take
+    15 seconds or more.
+  - `unread_count`, `is_new` and `message_id` may be empty; that is not an error.
+  - 422 `PLATFORM_REJECTED` with `NOT_SUBMITTED` on a send means TikTok's own check refused the
+    message and nothing was sent (typically: the creator hasn't replied yet and the shop used up
+    the messages allowed before a reply, the shop's message allowance is used up, or the shop /
+    account is restricted). Tell the user; don't resend to that conversation right away.
 - **Retrying a send**: if it fails with "may already have been sent" (`OUTCOME_UNKNOWN`) or a
   network error, run `chat messages` first; if the message isn't there, rerun the identical command
   with the same `--idempotency-key`. Only `NOT_SUBMITTED` is safe to rerun straight away. Never
