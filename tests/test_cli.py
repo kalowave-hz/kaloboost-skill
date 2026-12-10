@@ -1388,12 +1388,20 @@ def test_chat_send_explains_message_types_a_shop_cannot_send(capsys, env):
     env.responses["/chat/conversations/c1/messages"] = err(422, "CHANNEL_NOT_AVAILABLE", "msg_type", "MSG_TYPE_NOT_AVAILABLE")
     code, out = run(capsys, "chat", "send", "c1", "--shop", "s", "--sample", "a1", "--yes")
     assert code == 1 and "MSG_TYPE_NOT_AVAILABLE" in out
-    assert "only text, image" in out and "shop-auth" not in out
+    assert "only text, image" in out and "--collab" in out and "shop-auth" not in out
     # a shop that really has no usable authorization still gets the reauthorize hint, on open as well
     rejected = err(422, "CHANNEL_NOT_AVAILABLE", "shop_id", "SHOP_NOT_API_AUTHORIZED")
     env.responses["/chat/conversations"] = rejected
     code, out = run(capsys, "chat", "open", "oec1", "--shop", "s")
     assert code == 1 and "boost shop-auth create --shop" in out
+
+
+def test_chat_send_collab_card_to_a_creator_outside_the_invitation_explains(capsys, env):
+    env.responses["/chat/conversations/c1/messages"] = err(
+        400, "INVALID_ARGUMENT", "content.target_collaboration_id", "CREATOR_NOT_IN_COLLABORATION")
+    code, out = run(capsys, "chat", "send", "c1", "--shop", "s", "--collab", "7500000000000000001", "--yes")
+    assert code == 1 and "CREATOR_NOT_IN_COLLABORATION" in out
+    assert "not one of that invitation's creators" in out and "nothing was sent" in out
 
 
 def test_chat_upload_image_over_a_shops_smaller_limit_says_how_small(capsys, env, tmp_path):

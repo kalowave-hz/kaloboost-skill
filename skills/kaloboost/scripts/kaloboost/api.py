@@ -142,8 +142,8 @@ _SHOP_HINTS = {
 _CHANNEL_HINTS = {
     "SHOP_NOT_API_AUTHORIZED": "Ask the merchant to (re)authorize TikTok Shop Open API for this shop: "
     "`boost shop-auth create --shop <SHOP_ID>` gives a link for the shop owner; don't retry until they have",
-    "MSG_TYPE_NOT_AVAILABLE": "This shop can't send this kind of chat message — on some shops only text, image "
-    "and a product card (one --product) can be sent; send one of those instead, "
+    "MSG_TYPE_NOT_AVAILABLE": "This shop can't send this kind of chat message — on some shops only text, image, "
+    "a product card (one --product) and a target collaboration card (--collab) can be sent; send one of those instead, "
     "don't retry the same type",
     "SHOP_NOT_CONNECTED": "The shop's TikTok authorization is not usable — reauthorize it in Kaloboost; don't retry",
     "SHOP_CREDENTIAL_UNAVAILABLE": "The shop has neither a usable cookie session nor an active TikTok API "
@@ -299,6 +299,13 @@ def _translate_code(status: int, err: dict, request_id: str | None, retry_after:
         return BoostError(
             text, kind="parameter",
             help_lines=[f"Unsupported {field} value; see SKILL.md (or this command's --help) for the current list"],
+        )
+    if code == "INVALID_ARGUMENT" and reason == "CREATOR_NOT_IN_COLLABORATION":
+        return BoostError(
+            text, kind="parameter",
+            help_lines=["The creator of this conversation is not one of that invitation's creators, so its card can't be "
+                        "sent here (nothing was sent) — use an invitation this creator is in (`boost collab get`); "
+                        "don't retry the same one"],
         )
     if code == "INVALID_ARGUMENT":
         return BoostError(
