@@ -1388,7 +1388,7 @@ def test_chat_send_explains_message_types_a_shop_cannot_send(capsys, env):
     env.responses["/chat/conversations/c1/messages"] = err(422, "CHANNEL_NOT_AVAILABLE", "msg_type", "MSG_TYPE_NOT_AVAILABLE")
     code, out = run(capsys, "chat", "send", "c1", "--shop", "s", "--sample", "a1", "--yes")
     assert code == 1 and "MSG_TYPE_NOT_AVAILABLE" in out
-    assert "free-sample card (--sample) can't be sent" in out and "shop-auth" not in out
+    assert "send text or another card instead" in out and "shop-auth" not in out
     # a shop that really has no usable authorization still gets the reauthorize hint, on open as well
     rejected = err(422, "CHANNEL_NOT_AVAILABLE", "shop_id", "SHOP_NOT_API_AUTHORIZED")
     env.responses["/chat/conversations"] = rejected
@@ -1402,6 +1402,13 @@ def test_chat_send_collab_card_to_a_creator_outside_the_invitation_explains(caps
     code, out = run(capsys, "chat", "send", "c1", "--shop", "s", "--collab", "7500000000000000001", "--yes")
     assert code == 1 and "CREATOR_NOT_IN_COLLABORATION" in out
     assert "not one of that invitation's creators" in out and "nothing was sent" in out
+
+
+def test_chat_send_sample_card_of_another_creator_explains(capsys, env):
+    env.responses["/chat/conversations/c1/messages"] = err(400, "INVALID_ARGUMENT", "content.apply_id", "SAMPLE_NOT_OF_CREATOR")
+    code, out = run(capsys, "chat", "send", "c1", "--shop", "s", "--sample", "a1", "--yes")
+    assert code == 1 and "SAMPLE_NOT_OF_CREATOR" in out
+    assert "not from the creator of this conversation" in out and "nothing was sent" in out
 
 
 def test_chat_send_text_card_refused_by_tiktok_says_what_to_do(capsys, env):

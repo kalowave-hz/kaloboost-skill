@@ -249,8 +249,10 @@ following up after an invitation or sample. (Bulk first contact is `outreach cre
   - `chat messages` only returns the latest messages of recent conversations (no older pages); a
     conversation that is no longer among the recent ones answers 404 — check it with `chat list`
     instead of retrying.
-  - `chat send` takes every message type except the sample card (`--sample`), which answers 422
-    `MSG_TYPE_NOT_AVAILABLE` — send text or another card instead.
+  - `chat send --sample` needs the application to be this shop's and its applicant to be the
+    creator of that conversation: otherwise 400 `SAMPLE_NOT_OF_CREATOR`, or 404 on
+    `content.apply_id` when the shop has no such application yet (nothing was sent) — take the
+    `channel_apply_id` from `boost sample list` / `boost sample get` for this creator.
   - A text-with-image / text-with-products card comes back without a `message_id`. When TikTok
     doesn't let it out, the error says why and nothing was sent: `MESSAGE_QUOTA_EXCEEDED` (today's
     allowance for these cards is used up — tomorrow), `CONTENT_RISK` (change the text / image),
