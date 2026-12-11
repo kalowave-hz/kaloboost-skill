@@ -142,9 +142,8 @@ _SHOP_HINTS = {
 _CHANNEL_HINTS = {
     "SHOP_NOT_API_AUTHORIZED": "Ask the merchant to (re)authorize TikTok Shop Open API for this shop: "
     "`boost shop-auth create --shop <SHOP_ID>` gives a link for the shop owner; don't retry until they have",
-    "MSG_TYPE_NOT_AVAILABLE": "This shop can't send this kind of chat message — on some shops only text, image, "
-    "a product card (one --product) and a target collaboration card (--collab) can be sent; send one of those instead, "
-    "don't retry the same type",
+    "MSG_TYPE_NOT_AVAILABLE": "This shop can't send this kind of chat message — on some shops the free-sample card "
+    "(--sample) can't be sent; send text or another card instead, don't retry the same type",
     "SHOP_NOT_CONNECTED": "The shop's TikTok authorization is not usable — reauthorize it in Kaloboost; don't retry",
     "SHOP_CREDENTIAL_UNAVAILABLE": "The shop has neither a usable cookie session nor an active TikTok API "
     "authorization — ask the merchant to re-authorize it in Kaloboost (`boost shop-auth create --shop <SHOP_ID>` "
@@ -198,6 +197,21 @@ _CONFLICT_HINTS = {
     "rerun the same command with the same key every 15-30s, for up to ~6.5 minutes; a new key could run it twice",
     "EXTERNAL_ID_IN_USE": "This --external-id already created a task — it exists: look for it with "
     "`boost outreach list --shop <SHOP_ID> --since 1d`; for a new task use a new --external-id",
+}
+
+
+# Why TikTok refused a text-with-image / text-with-products chat card (some shops say why). Each needs a different next step.
+_CHAT_CARD_REJECTIONS = {
+    "MESSAGE_QUOTA_EXCEEDED": "The shop has used up today's allowance for this kind of card — try again tomorrow; "
+                              "don't retry now",
+    "CONTENT_RISK": "TikTok's content check refused the text or image — change the content before sending again",
+    "CREATOR_NOT_REPLIED": "The shop already sent this creator several messages without a reply — wait for the creator "
+                           "to reply; don't resend",
+    "CREATOR_BLOCKED_SHOP": "This creator has blocked the shop — no message can reach them; don't retry",
+    "SHOP_BLOCKED_CREATOR": "The shop has blocked this creator — unblock them in TikTok Shop first; don't retry",
+    "CREATOR_NOT_ELIGIBLE": "This creator doesn't meet the shop's own conditions for receiving messages; don't retry",
+    "CREATOR_FOLLOWERS_OVER_LIMIT": "This creator has more followers than the shop may message; don't retry",
+    "CREATOR_NOT_REACHABLE": "TikTok couldn't deliver to this creator and gave no reason — tell the user; don't loop",
 }
 
 
@@ -267,6 +281,14 @@ def _translate_code(status: int, err: dict, request_id: str | None, retry_after:
             text, kind="parameter",
             help_lines=["A selected group is completed or canceling, so it cannot merge — check `can_merge` with "
                         "`boost invite-group list --shop <SHOP_ID>` and precheck a revised selection; don't retry the same set"],
+        )
+    if code == "PLATFORM_REJECTED" and reason in _CHAT_CARD_REJECTIONS:
+        return BoostError(text, kind="parameter", help_lines=[_CHAT_CARD_REJECTIONS[reason] + " (nothing was sent)"])
+    if code == "INVALID_ARGUMENT" and reason == "INVALID_PRODUCT":
+        return BoostError(
+            text, kind="parameter",
+            help_lines=["TikTok doesn't accept one of these products for a card from this shop (nothing was sent) — "
+                        "use products that are live in this shop; don't retry the same ids"],
         )
     if code == "PLATFORM_REJECTED":
         lines = ["TikTok refused it (quota, risk control or content) — don't resend the same thing; tell the user"]

@@ -1388,7 +1388,7 @@ def test_chat_send_explains_message_types_a_shop_cannot_send(capsys, env):
     env.responses["/chat/conversations/c1/messages"] = err(422, "CHANNEL_NOT_AVAILABLE", "msg_type", "MSG_TYPE_NOT_AVAILABLE")
     code, out = run(capsys, "chat", "send", "c1", "--shop", "s", "--sample", "a1", "--yes")
     assert code == 1 and "MSG_TYPE_NOT_AVAILABLE" in out
-    assert "only text, image" in out and "--collab" in out and "shop-auth" not in out
+    assert "free-sample card (--sample) can't be sent" in out and "shop-auth" not in out
     # a shop that really has no usable authorization still gets the reauthorize hint, on open as well
     rejected = err(422, "CHANNEL_NOT_AVAILABLE", "shop_id", "SHOP_NOT_API_AUTHORIZED")
     env.responses["/chat/conversations"] = rejected
@@ -1402,6 +1402,23 @@ def test_chat_send_collab_card_to_a_creator_outside_the_invitation_explains(caps
     code, out = run(capsys, "chat", "send", "c1", "--shop", "s", "--collab", "7500000000000000001", "--yes")
     assert code == 1 and "CREATOR_NOT_IN_COLLABORATION" in out
     assert "not one of that invitation's creators" in out and "nothing was sent" in out
+
+
+def test_chat_send_text_card_refused_by_tiktok_says_what_to_do(capsys, env):
+    for field, reason, code, status, expect in (
+            ("conversation_id", "CREATOR_NOT_REPLIED", "PLATFORM_REJECTED", 422, "wait for the creator"),
+            ("shop_id", "MESSAGE_QUOTA_EXCEEDED", "PLATFORM_REJECTED", 422, "try again tomorrow"),
+            ("content.content", "CONTENT_RISK", "PLATFORM_REJECTED", 422, "change the content"),
+            ("conversation_id", "CREATOR_BLOCKED_SHOP", "PLATFORM_REJECTED", 422, "has blocked the shop"),
+            ("content.product_ids", "INVALID_PRODUCT", "INVALID_ARGUMENT", 400, "live in this shop")):
+        env.responses["/chat/conversations/c1/messages"] = err(status, code, field, reason)
+        rc, out = run(capsys, "chat", "send", "c1", "--shop", "s", "--text", "hi", "--product", "1,2", "--yes")
+        assert rc == 1 and reason in out, reason
+        assert expect in out and "nothing was sent" in out, reason
+    # a reason we don't know keeps the general advice
+    env.responses["/chat/conversations/c1/messages"] = err(422, "PLATFORM_REJECTED", "conversation_id", "SOMETHING_NEW")
+    rc, out = run(capsys, "chat", "send", "c1", "--shop", "s", "--text", "hi", "--product", "1,2", "--yes")
+    assert rc == 1 and "TikTok refused it" in out
 
 
 def test_chat_upload_image_over_a_shops_smaller_limit_says_how_small(capsys, env, tmp_path):
