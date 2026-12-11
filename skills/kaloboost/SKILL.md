@@ -249,9 +249,15 @@ following up after an invitation or sample. (Bulk first contact is `outreach cre
   - `chat messages` only returns the latest messages of recent conversations (no older pages); a
     conversation that is no longer among the recent ones answers 404 — check it with `chat list`
     instead of retrying.
-  - `chat send` takes text, image, one product card and a target collaboration card (`--collab`);
-    a sample card (`--sample`) or a text-with-image / text-with-products card answers 422
-    `MSG_TYPE_NOT_AVAILABLE` — send the text and the image / product card as separate messages.
+  - `chat send` takes every message type except the sample card (`--sample`), which answers 422
+    `MSG_TYPE_NOT_AVAILABLE` — send text or another card instead.
+  - A text-with-image / text-with-products card comes back without a `message_id`. When TikTok
+    doesn't let it out, the error says why and nothing was sent: `MESSAGE_QUOTA_EXCEEDED` (today's
+    allowance for these cards is used up — tomorrow), `CONTENT_RISK` (change the text / image),
+    `INVALID_PRODUCT` (use products live in this shop), or the creator can't get it —
+    `CREATOR_NOT_REPLIED` (wait for a reply), `CREATOR_BLOCKED_SHOP`, `SHOP_BLOCKED_CREATOR`,
+    `CREATOR_NOT_ELIGIBLE`, `CREATOR_FOLLOWERS_OVER_LIMIT`, `CREATOR_NOT_REACHABLE`. None of these
+    works on a plain retry.
   - `chat send --collab` needs the creator of that conversation to be one of the invitation's
     creators: otherwise 400 `CREATOR_NOT_IN_COLLABORATION` (nothing was sent) — pick an invitation
     this creator is in (`boost collab get`), don't retry the same one. 404 on
