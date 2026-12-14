@@ -8,7 +8,7 @@ import uuid
 
 from .. import api, render
 from ..core import Command, Flag
-from ..errors import UsageError
+from ..errors import BoostError, UsageError
 from . import common
 
 FIELDS = (
@@ -150,8 +150,19 @@ def review(cfg, opts, args):
     if reason:
         body["reject_reason"] = reason
     key = opts.get("idempotency_key") or str(uuid.uuid4())
-    env = common.send(cfg, opts, "POST", f"/samples/{_q(sid)}/review", params={"shop_id": shop}, body=body,
-                      key=key, confirm_flags=f"--idempotency-key {shlex.quote(key)} --yes", timeout=40.0)
+    try:
+        env = common.send(cfg, opts, "POST", f"/samples/{_q(sid)}/review", params={"shop_id": shop}, body=body,
+                          key=key, confirm_flags=f"--idempotency-key {shlex.quote(key)} --yes", timeout=40.0)
+    except BoostError as e:
+        if "[shop_id/SCOPE_MISSING]" in str(e):
+            # the generic hint sends the owner to Open API authorization, which doesn't cover every market reviews run in
+            e.help_lines = [
+                "The TikTok account this shop is connected to Kaloboost with can't manage samples — ask the shop owner "
+                "to give that account sample-management permission in TikTok; don't retry until they have",
+                f"On a US/ID/TH/MY/VN/PH/SG/JP shop, authorizing TikTok Shop Open API also works: "
+                f"`boost shop-auth create --shop {shop}`",
+            ]
+        raise
     if env is None:
         return 0
     data = env.get("data") or {}

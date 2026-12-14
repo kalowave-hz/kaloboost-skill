@@ -946,11 +946,12 @@ def test_sample_review_not_reviewable_hints(capsys, env):
 def test_sample_review_no_effect_says_check_then_retry_once(capsys, env):
     env.responses["/samples/sr1/review"] = err(422, "PLATFORM_REJECTED", "channel_code", "NO_EFFECT")
     code, out = run(capsys, "sample", "review", "sr1", "--shop", "s", "--decision", "APPROVE", "--yes")
-    assert code == 1 and "didn't apply it" in out and "retry once with a new idempotency key" in out
-    assert "may have taken effect" not in out
+    assert code == 1 and "once with a NEW idempotency key" in out and "not submitted twice" in out
+    assert "Don't judge by `boost sample get`" in out and "may have taken effect" not in out
     env.responses["/samples/sr1/review"] = err(422, "CHANNEL_NOT_AVAILABLE", "shop_id", "SCOPE_MISSING")
     code, out = run(capsys, "sample", "review", "sr1", "--shop", "s", "--decision", "APPROVE", "--yes")
-    assert code == 1 and "lacks a permission" in out
+    assert code == 1 and "sample-management permission in TikTok" in out
+    assert "re-authorize" not in out and "boost shop-auth create --shop s" in out
 
 
 def test_creator_batch_get_shows_level(capsys, env):

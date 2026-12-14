@@ -279,9 +279,12 @@ def _translate_code(status: int, err: dict, request_id: str | None, retry_after:
     if code == "PLATFORM_REJECTED" and field == "channel_code" and reason == "NO_EFFECT":
         return BoostError(
             text, kind="parameter",
-            help_lines=["TikTok took the review but didn't apply it and the application is still pending — check "
-                        "`boost sample get <id> --shop <SHOP_ID>`, then retry once with a new idempotency key; "
-                        "if it keeps happening, report the request_id"],
+            help_lines=["TikTok took the review but reported it as not applied. Rerun the same command once with a NEW "
+                        "idempotency key: the application's live TikTok state is read first, so a review that did "
+                        "take effect is answered from that state (replayed=true / SAMPLE_NOT_REVIEWABLE) and is not "
+                        "submitted twice",
+                        "Don't judge by `boost sample get` here — on this shop it catches up only on the next sync; "
+                        "NO_EFFECT again → stop and report the request_id"],
         )
     if code == "PLATFORM_REJECTED" and reason == "INVITE_STATUS_NOT_ONGOING":
         return BoostError(

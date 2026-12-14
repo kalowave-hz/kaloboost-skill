@@ -324,9 +324,11 @@ submits that decision to TikTok in real time — it is a `[write]` and **can't b
   is answered from that state without calling TikTok (`replayed=true`, or `SAMPLE_NOT_REVIEWABLE`), and
   `channel_request_id` is always null. After a review on these shops `boost sample get` / `list` catch up
   only on the next sync (hours) — trust the `platform` block of the review answer meanwhile.
-  `PLATFORM_REJECTED` with `channel_code/NO_EFFECT` = TikTok took the request but didn't apply it: check
-  `boost sample get <id>`, then retry once with a new key. `CHANNEL_NOT_AVAILABLE` with `shop_id/SCOPE_MISSING`
-  = the TikTok account the shop is connected with lacks sample-management permission (the shop owner fixes it).
+  `PLATFORM_REJECTED` with `channel_code/NO_EFFECT` = TikTok took the request but reported it as not applied:
+  rerun once with a new key (the live state is read first, so nothing is submitted twice); don't judge by
+  `boost sample get`, it lags here. `CHANNEL_NOT_AVAILABLE` with `shop_id/SCOPE_MISSING` = the TikTok account
+  the shop is connected with lacks sample-management permission — the shop owner grants it in TikTok
+  (re-authorizing Open API helps only in the eight markets above).
 - `SAMPLE_NOT_REVIEWABLE` = no longer pending on TikTok (someone handled it, it expired, or the creator
   withdrew): report the state it names; don't retry.
 - **Retrying**: after a timeout / 503 rerun the identical command with the same `--idempotency-key` — it
