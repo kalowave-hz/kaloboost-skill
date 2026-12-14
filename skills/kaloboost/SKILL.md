@@ -263,9 +263,10 @@ following up after an invitation or sample. (Bulk first contact is `outreach cre
 - **Shops with a narrower chat**: every shop that lists `CHAT` in `boost shops` can list, read, open,
   send and upload. On some of them a few things differ — don't try to tell the shops apart, just
   act on the answer:
-  - `chat messages` only returns the latest messages of recent conversations (no older pages); a
-    conversation that is no longer among the recent ones answers 404 — check it with `chat list`
-    instead of retrying.
+  - In `chat messages`, an invitation card (`TARGET_COLLABORATION_CARD`) and a system notice
+    (`NOTIFICATION`) come with `content` null, and a message kind the platform added recently can
+    come with `msg_type` null too — say what you can see, don't guess the rest. Older messages page
+    the same as on any shop (`--cursor` / `--all`).
   - `chat send --sample` needs the application to be this shop's and its applicant to be the
     creator of that conversation: otherwise 400 `SAMPLE_NOT_OF_CREATOR`, or 404 on
     `content.apply_id` when the shop has no such application yet (nothing was sent) — take the

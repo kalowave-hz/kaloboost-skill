@@ -36,9 +36,9 @@ MESSAGE_FIELDS = ("created_at", "sender_role", "sender_id", "msg_type", "text", 
 _WRITE_LIMIT_HINT = "Chat writes (open, send, upload-image, read, status) share 1 call/s — run them one at a time"
 _SMALLER_IMAGE_HINT = ("On some shops a chat image must be 5 MB or less — shrink or re-compress the image "
                        "below 5,000,000 bytes and upload again")
-_RECENT_ONLY_HINT = ("On some shops only recent conversations (and only their latest messages) can be read — a "
-                     "conversation outside them answers 404: check it is still listed with `boost chat list --shop {shop}`; "
-                     "don't retry in a loop")
+_NO_SUCH_CONVERSATION_HINT = ("This shop has no conversation with that id (ids are per shop) — take the id from "
+                              "`boost chat list --shop {shop}` or `boost chat open <creator_oecuid> --shop {shop}`; "
+                              "don't retry in a loop")
 
 
 def _image_too_large_for_shop(e: BoostError) -> None:
@@ -144,7 +144,7 @@ def messages(cfg, opts, args):
         )
     except BoostError as e:
         if str(e).startswith("RESOURCE_NOT_FOUND"):
-            e.help_lines.append(_RECENT_ONLY_HINT.format(shop=shop))
+            e.help_lines.append(_NO_SUCH_CONVERSATION_HINT.format(shop=shop))
         raise
     if opts.get("json"):
         common.dump_json({"data": rows, "next_cursor": cursor})

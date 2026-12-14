@@ -1388,11 +1388,12 @@ def test_product_get_errors(capsys, env):
     assert len(env.requests) == before + 1  # capability errors are not retried
 
 
-def test_chat_messages_404_points_to_recent_conversations(capsys, env):
+def test_chat_messages_404_says_no_such_conversation_in_this_shop(capsys, env):
     env.responses["/chat/conversations/c9/messages"] = err(404, "RESOURCE_NOT_FOUND")
     code, out = run(capsys, "chat", "messages", "c9", "--shop", "s")
     assert code == 1
-    assert "only recent conversations" in out and "boost chat list --shop s" in out
+    assert "no conversation with that id" in out and "boost chat list --shop s" in out
+    assert "recent" not in out
 
 
 def test_chat_send_explains_message_types_a_shop_cannot_send(capsys, env):
