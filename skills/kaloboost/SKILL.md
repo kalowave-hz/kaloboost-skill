@@ -54,7 +54,8 @@ and don't retry the query. Walk the user through these steps and wait:
    mode 0600, shared with `kalo`), or set `KALODATA_API_KEY` in the environment.
 3. **Access** — data is scoped to the key's company, which needs a Kaloboost account with shops
    bound in Kaloboost. `boost shops` lists what the key can see; an empty list or a
-   `COMPANY_NOT_BOUND` error means this company has no Kaloboost data.
+   `COMPANY_NOT_BOUND` error means this company has no shop bound yet — see *No shop bound yet*
+   below.
 
 **The API key is the only credential.** Never ask the user for a browser login, password,
 cookie, `localStorage` / `ssoAccessToken` or any other token, and don't try to sign in to the
@@ -66,6 +67,22 @@ names what the account still needs) — another credential won't fix them.
 
 1. `boost shops` — shop ids for `--shop`, and per-shop capabilities. If the user has one shop, or
    names one, save it: `boost config set --shop <SHOP_ID>` so later commands can omit `--shop`.
+
+### No shop bound yet
+
+When `boost shops` is empty or answers `COMPANY_NOT_BOUND` while the user wants shop work
+(creator outreach, orders, samples, analytics …), the next step is binding the shop, not a
+refusal. Open with what you can do and the one thing you need, e.g. "Sure — first let's bind your
+shop. Which country does it sell in?" Don't open with "can't" or ask for products, commission or
+other task details first; collect those after the shop is bound.
+
+- Ask only the operating country. Once you have it, run `boost shop-auth create --region <CC>`
+  and send the link and `expires_at` in one short message, with a one-line reminder that only the
+  shop owner (or someone allowed to authorize the shop) should open it.
+- If the `tiktok-shop-login-binding` skill is installed, follow its customer binding entry
+  instead: it also covers countries without an authorization link.
+- After the user says they are done, read `boost shops` back; only an ACTIVE + BOUND shop counts.
+  Then continue the original task.
 2. `boost capabilities` if a command answers `CAPABILITY_UNAVAILABLE` — features marked
    `PLANNED`/`UNAVAILABLE` are not open for this key; tell the user instead of retrying.
 
