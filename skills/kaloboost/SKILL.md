@@ -316,13 +316,24 @@ submits that decision to TikTok in real time — it is a `[write]` and **can't b
    minute); when present, keep it — `/samples` gets it only hours to a day later. `replayed=true` means
    TikTok wasn't called again because the decision was already in effect.
 
-- Only shops whose market is US/ID/TH/MY/VN/PH/SG/JP and that authorized TikTok Shop Open API in Kaloboost
-  (`SAMPLE_REVIEW` in `boost shops`); others answer `CHANNEL_NOT_AVAILABLE`. Applications an agency
-  submitted for a creator (`AGENCY_APPLICATION`) can only be handled in TikTok Seller Center.
+- Only shops that list `SAMPLE_REVIEW` in `boost shops` — go by that list, not by market: shops in
+  US/ID/TH/MY/VN/PH/SG/JP that authorized TikTok Shop Open API in Kaloboost, plus some shops in any market
+  that haven't. Others answer `CHANNEL_NOT_AVAILABLE`. Applications an agency submitted for a creator
+  (`AGENCY_APPLICATION`) can only be handled in TikTok Seller Center.
+- On some shops the application's TikTok state is read *before* submitting: one that is no longer pending
+  is answered from that state without calling TikTok (`replayed=true`, or `SAMPLE_NOT_REVIEWABLE`), and
+  `channel_request_id` is always null. After a review on these shops `boost sample get` / `list` catch up
+  only on the next sync (hours) — trust the `platform` block of the review answer meanwhile.
+  `PLATFORM_REJECTED` with `channel_code/NO_EFFECT` = TikTok took the request but reported it as not applied:
+  rerun once with a new key (the live state is read first, and the same decision sent again to an already
+  handled application changes nothing); `boost sample get` can't confirm it sooner, it lags here. `CHANNEL_NOT_AVAILABLE` with `shop_id/SCOPE_MISSING` = the TikTok account
+  the shop is connected with lacks sample-management permission — the shop owner grants it in TikTok
+  (re-authorizing Open API helps only in the eight markets above).
 - `SAMPLE_NOT_REVIEWABLE` = no longer pending on TikTok (someone handled it, it expired, or the creator
   withdrew): report the state it names; don't retry.
 - **Retrying**: after a timeout / 503 rerun the identical command with the same `--idempotency-key` — it
-  then runs at most once. Never retry with a new key. If the answer is `SAMPLE_NOT_REVIEWABLE` without a
+  then runs at most once. Never retry with a new key (only exception: an explicit `channel_code/NO_EFFECT`
+  answer — follow the NO_EFFECT rule above, one rerun with a new key). If the answer is `SAMPLE_NOT_REVIEWABLE` without a
   state, or `PLATFORM_REJECTED`, after such a timeout, the first try may have worked: check
   `boost sample get <id>` before anything else.
 - Limit: 5 reviews per second per key.
