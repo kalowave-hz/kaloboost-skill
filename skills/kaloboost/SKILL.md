@@ -486,7 +486,7 @@ don't mix them in one comparison).
 - `boost shops` lists `SHOP_ANALYTICS` per shop.
 - **Some shops are served with a few differences** (which shops depends on how the shop is connected on TikTok's side and can change; nothing to pass — just read what comes back). On those shops:
   - `shop-performance` and `sku-performance` work, but `latest_available_date` is `null`: the numbers are **live**, today (shop timezone) is included and still growing — don't report today's partial figures as a drop.
-  - `shop-performance` has no `avg_order_value` (the `aov` column is empty — compute `gmv ÷ orders` if the user needs it), and `--json` lacks `gmv_with_tax`, `gmv_with_tiktok_co_funding`, `shipping_fees`, `tax`, `cancellations_and_returns` and `breakdowns.shop_tab_and_search`. `avg_visitors` / `avg_page_views` / `avg_conversation_rate` may be missing too (US shops) — a missing value is "not available", **not 0**.
+  - `shop-performance` has no `avg_order_value` (the `aov` column is empty — compute `gmv ÷ orders` if the user needs it), and `--json` lacks `gmv_with_tax`, `gmv_with_tiktok_co_funding`, `shipping_fees`, `tax`, `cancellations_and_returns` and `breakdowns.shop_tab_and_search`. `avg_visitors` / `avg_page_views` / `avg_conversation_rate` may be missing too (US and UK shops in testing) — a missing value is "not available", **not 0**.
   - `sku-performance --products` takes **one** product id per call; more than one answers 422 `SHOP_NOT_API_AUTHORIZED` — run it once per product. `--status` may not filter in some markets.
   - `product-performance` is not available: 422 `SHOP_NOT_API_AUTHORIZED` — the shop owner has to authorize TikTok Shop Open API (`boost shop-auth create --shop <shop_id>`).
 
