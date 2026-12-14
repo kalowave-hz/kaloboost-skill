@@ -473,7 +473,7 @@ don't mix them in one comparison).
 ### Reading performance right
 
 - **Dates are calendar days in the shop's timezone** (`yyyy-MM-dd`, not ISO times), `--from` inclusive, **`--to` exclusive**: one day D is `--from D --to D+1`; "the last 7 days" is `--from <today − 7> --to <today>` — the default when both are omitted (the CLI uses your local date, which approximates the shop's timezone). `--from 30d` = 30 days before `--to`. `--to` must be after `--from`; **at most 90 days per call** — split longer ranges.
-- **Data lags a day (T-1)**: `latest_available_date` is the last day whose offline data is ready; days after it (usually today, and future dates) come back empty or incomplete — say so instead of reporting a drop.
+- **Data lags a day (T-1)**: `latest_available_date` is the last day whose offline data is ready; days after it (usually today, and future dates) come back empty or incomplete — say so instead of reporting a drop. (When it is `null` the shop's numbers are live instead — see "Availability & scopes".)
 - **Rates are decimal strings**: `"0.0843"` = 8.43% (`ctr`, `add_cart_rate`, `click_order_rate`, `unique_ctr`, `avg_conversation_rate`, …). Money is `{amount, currency}` in the shop's local currency; `currency` is its ISO 4217 code (`IDR`, `MYR`, `THB`, …).
 - **Product performance**: `total_performance` (all channels) has fixed fields (`gmv`, `orders`, `items_sold`, `sku_orders`, `estimated_customers`, `aov`, impressions / clicks / `ctr`, add-to-cart, `click_order_rate`, refunds); the 7 channel objects (`seller_live_performance`, `seller_video_performance`, `seller_product_card_performance`, `affiliate_total_performance`, `affiliate_live_performance`, `affiliate_video_performance`, `shop_tab_performance`) are TikTok's raw sub-objects forwarded unchanged — read them, don't assume fields.
 - **Ids**: `channel_sku_id` / `channel_product_id` are decimal strings that can exceed 2^53 — keep them as text.
@@ -484,6 +484,11 @@ don't mix them in one comparison).
 - The three performance commands are `SHOP_ANALYTICS` and need the TikTok scope `data.shop_analytics.public.read`. **The JP app doesn't carry it** — JP shops answer 422 `SCOPE_MISSING` and re-authorizing won't help; tell the user it isn't available for Japan. Some earlier-authorized **Indonesia** shops (and the odd shop elsewhere) lack it too: there a 422 `SCOPE_MISSING` means ask the shop owner to re-authorize — `boost shop-auth create --shop <shop_id>`.
 - `open-collab list` is `OPEN_COLLABORATION` and needs `seller.affiliate_collaboration.read`, available in every market; a `SCOPE_MISSING` there is also fixed by re-authorizing.
 - `boost shops` lists `SHOP_ANALYTICS` per shop.
+- **Some shops are served with a few differences** (which shops depends on how the shop is connected on TikTok's side and can change; nothing to pass — just read what comes back). On those shops:
+  - `shop-performance` and `sku-performance` work, but `latest_available_date` is `null`: the numbers are **live**, today (shop timezone) is included and still growing — don't report today's partial figures as a drop.
+  - `shop-performance` has no `avg_order_value` (the `aov` column is empty — compute `gmv ÷ orders` if the user needs it), and `--json` lacks `gmv_with_tax`, `gmv_with_tiktok_co_funding`, `shipping_fees`, `tax`, `cancellations_and_returns` and `breakdowns.shop_tab_and_search`. `avg_visitors` / `avg_page_views` / `avg_conversation_rate` may be missing too (US and UK shops in testing) — a missing value is "not available", **not 0**.
+  - `sku-performance --products` takes **one** product id per call; more than one answers 422 `SHOP_NOT_API_AUTHORIZED` — run it once per product. `--status` may not filter in some markets.
+  - `product-performance` is not available: 422 `SHOP_NOT_API_AUTHORIZED` — the shop owner has to authorize TikTok Shop Open API (`boost shop-auth create --shop <shop_id>`).
 
 ## Conventions
 
