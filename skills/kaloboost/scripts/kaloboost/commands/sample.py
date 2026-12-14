@@ -159,8 +159,9 @@ def review(cfg, opts, args):
             e.help_lines = [
                 "The TikTok account this shop is connected to Kaloboost with can't manage samples — ask the shop owner "
                 "to give that account sample-management permission in TikTok; don't retry until they have",
-                f"On a US/ID/TH/MY/VN/PH/SG/JP shop, authorizing TikTok Shop Open API also works: "
-                f"`boost shop-auth create --shop {shop}`",
+                f"On a US/ID/TH/MY/VN/PH/SG/JP shop, authorizing TikTok Shop Open API also works: try "
+                f"`boost shop-auth create --shop {shop}` for the link (if that answers REGION_NOT_SUPPORTED, only "
+                f"the TikTok permission fix applies)",
             ]
         raise
     if env is None:
