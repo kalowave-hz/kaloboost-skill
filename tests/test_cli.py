@@ -1736,6 +1736,28 @@ def test_shop_performance_defaults_to_last_7_days(capsys, env, monkeypatch):
     assert "not the same numbers as KaloData" in out
 
 
+def test_shop_and_sku_performance_say_live_when_there_is_no_latest_available_date(capsys, env, monkeypatch):
+    # some shops are served without an offline-data date and without avg_order_value: numbers are live
+    _freeze_today(monkeypatch)
+    interval = dict(SHOP_PERF["intervals"][0])
+    interval["sales"] = {k: v for k, v in interval["sales"].items() if k != "avg_order_value"}
+    env.responses["/shop-performance"] = {"data": {"latest_available_date": None, "intervals": [interval]}}
+    code, out = run(capsys, "shop-performance", "--shop", "s")
+    assert code == 0, out
+    assert "numbers are live" in out and "latest_available_date =" not in out
+    assert "2026-11-20,2026-11-27,1234.50 MYR,12,0,null,null,null,5000,300" in out  # aov column stays empty
+    # an empty answer has nothing to call live
+    env.responses["/shop-performance"] = {"data": {"latest_available_date": None, "intervals": []}}
+    code, out = run(capsys, "shop-performance", "--shop", "s")
+    assert code == 0 and "numbers are live" not in out
+    env.responses["/shop-sku-performance"] = {
+        "data": [{"channel_sku_id": "1", "channel_product_id": "2", "latest_available_date": None,
+                  "gmv": {"amount": "5.00", "currency": "EUR"}, "sku_orders": 1, "units_sold": 1}],
+        "page": {"next_cursor": None, "has_more": False}}
+    code, out = run(capsys, "sku-performance", "--shop", "s")
+    assert code == 0 and "numbers are live" in out
+
+
 def test_shop_performance_query_and_lag(capsys, env, monkeypatch):
     _freeze_today(monkeypatch)
     env.responses["/shop-performance"] = {"data": dict(SHOP_PERF, latest_available_date="2026-11-20")}

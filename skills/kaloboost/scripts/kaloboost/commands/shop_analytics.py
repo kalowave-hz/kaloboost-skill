@@ -44,8 +44,10 @@ PRODUCT_PASS_THROUGH = (
 )
 
 RATE_HINT = "rates are decimal strings: \"0.0843\" = 8.43%"
-LAG_HINT = ("TikTok's official Shop Analytics (data lags a day — not the same numbers as KaloData's T+1 "
+LAG_HINT = ("TikTok's official Shop Analytics (data usually lags a day — not the same numbers as KaloData's T+1 "
             "estimates); dates are the shop's timezone, --to exclusive")
+LIVE_HINT = ("no latest_available_date for this shop: its numbers are live — today is included and still "
+             "growing, so don't read today's partial figures as a drop")
 
 
 # --- argument helpers ----------------------------------------------------------
@@ -116,9 +118,10 @@ def id_list(value: str | None, flag: str) -> str | None:
     return ",".join(items)
 
 
-def _lag_hint(latest: str | None, end: str) -> str | None:
+def _lag_hint(latest: str | None, end: str, *, has_data: bool = False) -> str | None:
     if not latest:
-        return None
+        # some shops are served without an offline-data date: their numbers are live (see SKILL.md)
+        return LIVE_HINT if has_data else None
     if latest < (datetime.date.fromisoformat(end) - datetime.timedelta(days=1)).isoformat():
         return (f"latest_available_date = {latest}: days after it are not complete yet (TikTok data lags about "
                 "a day)")
@@ -179,7 +182,7 @@ def shop_performance(cfg, opts, args):
         return 0
     render.emit_table("shop_performance", [_shop_row(iv) for iv in intervals], SHOP_FIELDS)
     render.emit_help([
-        _lag_hint(item.get("latest_available_date"), end),
+        _lag_hint(item.get("latest_available_date"), end, has_data=True),
         LAG_HINT,
         "conversion_rate is traffic.avg_conversation_rate (daily average) · " + RATE_HINT,
         "add --json for the full sales / traffic / breakdowns objects (live / video / product card GMV, "
@@ -250,7 +253,7 @@ def _performance_list(cfg, opts, *, command: str, path: str, noun: str, sorts: t
         render.emit_table(noun, [_sku_row(r) for r in rows], SKU_FIELDS)
         hints = [
             f"{len(rows)} SKUs, {context}, sorted by {sort or 'gmv'} {order or 'DESC'}",
-            _lag_hint(latest, end),
+            _lag_hint(latest, end, has_data=True),
             LAG_HINT,
             "channel_sku_id / channel_product_id are decimal strings that can exceed 2^53 — keep them as text",
         ]
@@ -321,7 +324,8 @@ COMMANDS = [
             common.shop_flag(),
             *_date_flags(),
             *_list_flags(SKU_SORTS),
-            Flag("--products", "only SKUs of these TikTok product ids, comma-separated (≤100)", metavar="IDS"),
+            Flag("--products", "only SKUs of these TikTok product ids, comma-separated (≤100; some shops take one id "
+                 "per call and answer 422 for more)", metavar="IDS"),
             *common.page_flags(),
         ],
         examples=[
