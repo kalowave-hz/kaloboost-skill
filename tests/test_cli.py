@@ -943,6 +943,16 @@ def test_sample_review_not_reviewable_hints(capsys, env):
     assert code == 1 and "Seller Center" in out
 
 
+def test_sample_review_no_effect_says_check_then_retry_once(capsys, env):
+    env.responses["/samples/sr1/review"] = err(422, "PLATFORM_REJECTED", "channel_code", "NO_EFFECT")
+    code, out = run(capsys, "sample", "review", "sr1", "--shop", "s", "--decision", "APPROVE", "--yes")
+    assert code == 1 and "didn't apply it" in out and "retry once with a new idempotency key" in out
+    assert "may have taken effect" not in out
+    env.responses["/samples/sr1/review"] = err(422, "CHANNEL_NOT_AVAILABLE", "shop_id", "SCOPE_MISSING")
+    code, out = run(capsys, "sample", "review", "sr1", "--shop", "s", "--decision", "APPROVE", "--yes")
+    assert code == 1 and "lacks a permission" in out
+
+
 def test_creator_batch_get_shows_level(capsys, env):
     env.responses["/creators:batchGet"] = {"data": {"results": [
         {"creator_oecuid": "c1", "status": "FOUND", "creator": {

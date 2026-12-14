@@ -299,9 +299,17 @@ submits that decision to TikTok in real time — it is a `[write]` and **can't b
    minute); when present, keep it — `/samples` gets it only hours to a day later. `replayed=true` means
    TikTok wasn't called again because the decision was already in effect.
 
-- Only shops whose market is US/ID/TH/MY/VN/PH/SG/JP and that authorized TikTok Shop Open API in Kaloboost
-  (`SAMPLE_REVIEW` in `boost shops`); others answer `CHANNEL_NOT_AVAILABLE`. Applications an agency
-  submitted for a creator (`AGENCY_APPLICATION`) can only be handled in TikTok Seller Center.
+- Only shops that list `SAMPLE_REVIEW` in `boost shops` — go by that list, not by market: shops in
+  US/ID/TH/MY/VN/PH/SG/JP that authorized TikTok Shop Open API in Kaloboost, plus some shops in any market
+  that haven't. Others answer `CHANNEL_NOT_AVAILABLE`. Applications an agency submitted for a creator
+  (`AGENCY_APPLICATION`) can only be handled in TikTok Seller Center.
+- On some shops the application's TikTok state is read *before* submitting: one that is no longer pending
+  is answered from that state without calling TikTok (`replayed=true`, or `SAMPLE_NOT_REVIEWABLE`), and
+  `channel_request_id` is always null. After a review on these shops `boost sample get` / `list` catch up
+  only on the next sync (hours) — trust the `platform` block of the review answer meanwhile.
+  `PLATFORM_REJECTED` with `channel_code/NO_EFFECT` = TikTok took the request but didn't apply it: check
+  `boost sample get <id>`, then retry once with a new key. `CHANNEL_NOT_AVAILABLE` with `shop_id/SCOPE_MISSING`
+  = the TikTok account the shop is connected with lacks sample-management permission (the shop owner fixes it).
 - `SAMPLE_NOT_REVIEWABLE` = no longer pending on TikTok (someone handled it, it expired, or the creator
   withdrew): report the state it names; don't retry.
 - **Retrying**: after a timeout / 503 rerun the identical command with the same `--idempotency-key` — it

@@ -276,6 +276,13 @@ def _translate_code(status: int, err: dict, request_id: str | None, retry_after:
             help_lines=["The merged group would exceed TikTok's per-group creator limit — precheck first with "
                         "`boost invite-merge precheck <invite_id...> --shop <SHOP_ID>` and merge fewer groups at a time"],
         )
+    if code == "PLATFORM_REJECTED" and field == "channel_code" and reason == "NO_EFFECT":
+        return BoostError(
+            text, kind="parameter",
+            help_lines=["TikTok took the review but didn't apply it and the application is still pending — check "
+                        "`boost sample get <id> --shop <SHOP_ID>`, then retry once with a new idempotency key; "
+                        "if it keeps happening, report the request_id"],
+        )
     if code == "PLATFORM_REJECTED" and reason == "INVITE_STATUS_NOT_ONGOING":
         return BoostError(
             text, kind="parameter",
