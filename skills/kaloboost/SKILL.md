@@ -63,6 +63,11 @@ Kaloboost website or call its internal APIs: those credentials don't work with t
 going around it is not allowed. On `401` / `403` follow the `help:` lines (`ACCOUNT_NOT_ELIGIBLE`
 names what the account still needs) — another credential won't fix them.
 
+**The user does account steps on their own device.** Anything the account itself needs — a first
+sign-in to activate it, an upgrade, generating a key, opening a shop authorization link — the user
+does in their own browser on their own phone or computer. Pass on the step and link from `help:`,
+then wait for them to say it's done. Don't open a cloud desktop or screen share for these steps.
+
 ## First steps in a session
 
 1. `boost shops` — shop ids for `--shop`, and per-shop capabilities. If the user has one shop, or
