@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from ..core import Command
 from . import (
-    account, attribution, campaign, chat, collab, content, creator, creator_search, event, invite_merge, mail, meta, order, outreach, resolve_job, sample,
-    shop_analytics, shop_auth, shop_order, shop_promotion, webhook,
+    account, attribution, campaign, chat, collab, content, creator, creator_search, event, invite_merge, jump_link, mail, meta, order, outreach, resolve_job,
+    sample, shop_analytics, shop_auth, shop_order, shop_promotion, webhook,
 )
 
 COMMANDS: list[Command] = []
 for _mod in (
-    account, creator, creator_search, resolve_job, outreach, invite_merge, mail, chat, collab, sample, content, order, shop_order, shop_auth, shop_promotion, campaign, shop_analytics, attribution,
+    account, creator, creator_search, resolve_job, outreach, invite_merge, mail, chat, collab, sample, content, order, shop_order, shop_auth, jump_link, shop_promotion, campaign, shop_analytics, attribution,
     event, webhook, meta,
 ):
     COMMANDS.extend(_mod.COMMANDS)

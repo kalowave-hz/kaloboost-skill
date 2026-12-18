@@ -90,6 +90,7 @@ Output is token-efficient TOON; add `--json` for raw JSON. Lists are cursor-page
 | `boost shop-return list` | Shop returns, refunds, replacements, and seller to-dos (`--limit 10-50`) |
 | `boost product get` | One product of a shop: title, status, category, package, attributes, SKUs (price, sellable stock) |
 | `boost shop-auth create` | Generate a one-time TikTok Shop authorization link (`--region` or `--shop`) |
+| `boost jump-link` | Link that opens the Kaloboost website signed in as this key's account (for accounts the API won't serve yet; bind a shop there) |
 | `boost attribution list` / `get` | Affiliate attribution per order line |
 | `boost event list` | Change events of a shop (kept 30 days) |
 | `boost webhook list` / `create` / `update` / `rotate-secret` / `test` / `replay` | Event push endpoints (`--yes` for changes) |

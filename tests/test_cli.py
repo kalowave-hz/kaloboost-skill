@@ -329,6 +329,50 @@ def test_account_not_eligible_follows_first_failing_item(capsys, env):
     assert "Upgrade to Enterprise." in out and "https://boost.kalowave.com" in out
 
 
+
+def test_account_not_eligible_points_to_jump_link(capsys, env):
+    for field in ("kaloboost_account", "enterprise_subscription"):
+        details = [{"field": field, "reason": "REQUIRED", "action": "Sign in once.", "url": "https://boost.kalowave.com"}]
+        env.responses["/shops"] = err(403, "ACCOUNT_NOT_ELIGIBLE", details=details)
+        code, out = run(capsys, "shops")
+        assert code == 1 and "boost jump-link" in out, out
+        assert "Sign in once." in out and "https://boost.kalowave.com" in out
+    details = [{"field": "openapi_access", "reason": "DISABLED", "action": "Contact support."}]
+    env.responses["/shops"] = err(403, "ACCOUNT_NOT_ELIGIBLE", details=details)
+    code, out = run(capsys, "shops")
+    assert code == 1 and "boost jump-link" not in out
+
+
+def test_jump_link_calls_gateway_path_outside_openapi(capsys, env, monkeypatch):
+    # the real base URL ends in /openapi/v1; jump-links lives on the same host under /api/sso/kaloboost
+    monkeypatch.setenv("KALOBOOST_BASE_URL", f"http://127.0.0.1:{env.server_address[1]}/openapi/v1")
+    data = {"url": "https://open.kaloboost.com/api/sso/kaloboost/jump?jt=abc", "expires_at": "2026-12-18T08:25:00Z"}
+    env.responses["/api/sso/kaloboost/jump-links"] = (201, {"data": data, "request_id": "r"})
+    code, out = run(capsys, "jump-link")
+    assert code == 0, out
+    method, path, query, headers, body = env.requests[0]
+    assert (method, path, query) == ("POST", "/api/sso/kaloboost/jump-links", {})
+    assert headers["secret-key"] == "test-key"
+    assert "https://open.kaloboost.com/api/sso/kaloboost/jump?jt=abc" in out
+    assert "2026-12-18T08:25:00Z" in out
+    assert "bind-shop window" in out and "never to a group chat" in out and "sign out" in out
+    code, out = run(capsys, "jump-link", "--json")
+    assert code == 0 and json.loads(out) == data
+
+
+def test_jump_link_errors(capsys, env):
+    env.responses["/api/sso/kaloboost/jump-links"] = (
+        401, {"code": "INVALID_API_KEY", "message": "api key not bound to credit user", "request_id": "r"})
+    code, out = run(capsys, "jump-link")
+    assert code == 1 and "INVALID_API_KEY" in out and "api key not bound to credit user" in out
+    env.responses["/api/sso/kaloboost/jump-links"] = (
+        429, {"code": "RATE_LIMITED", "message": "at most 20 links per hour, retry later", "request_id": "r"},
+        {"Retry-After": "3000"})
+    code, out = run(capsys, "jump-link")
+    assert code == 1 and "RATE_LIMITED" in out
+    # a long Retry-After is not slept through: one request, then the error
+    assert len([r for r in env.requests if r[2] == {} and r[1].endswith("/jump-links")]) == 2
+
 # --- writes ----------------------------------------------------------------------
 
 DM = ("outreach", "create", "111", "222", "--shop", "s", "--operator", "a@b.com", "--template", "T1")
