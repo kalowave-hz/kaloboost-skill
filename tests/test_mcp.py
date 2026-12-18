@@ -186,7 +186,7 @@ def test_real_stdio_process(env, mode):
 
 
 def test_shop_order_tools(env):
-    assert {"shop_order_list", "shop_return_list", "shop_auth_create"} <= set(TOOLS)
+    assert {"shop_order_list", "shop_return_list", "shop_auth_create", "jump_link"} <= set(TOOLS)
     env.responses["/shop-orders"] = page([{"channel_order_id": "o1"}], cursor="c9")
     env.responses["/shop-authorization-links"] = {"data": {"authorization_url": "https://x", "expires_at": "t"}}
 
@@ -198,6 +198,11 @@ def test_shop_order_tools(env):
             assert tools["shop_order_list"].annotations.read_only_hint
             assert not tools["shop_auth_create"].annotations.read_only_hint
             assert not tools["shop_auth_create"].annotations.destructive_hint
+            assert not tools["jump_link"].annotations.read_only_hint
+            assert not tools["jump_link"].annotations.destructive_hint
+            # MCP returns raw JSON, so the safety rules must live in the tool description
+            desc = tools["jump_link"].description
+            assert "account owner" in desc and "never to a group" in desc and "sign out" in desc
             result = await client.call_tool("shop_order_list", {"shop": "s", "status": "DELIVERED"})
             assert result.structured_content == {"data": {"data": [{"channel_order_id": "o1"}], "next_cursor": "c9"}}
             result = await client.call_tool("shop_auth_create", {"shop": "806"})

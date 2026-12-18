@@ -215,11 +215,20 @@ _CHAT_CARD_REJECTIONS = {
 }
 
 
+# Failing items the website can fix without the API: `boost jump-link` signs the user in (creating the
+# account if needed) so they can bind a shop there.
+_JUMP_LINK_FIELDS = ("kaloboost_account", "enterprise_subscription")
+_JUMP_LINK_HINT = ("To bind a shop or open Kaloboost now: run `boost jump-link` and send the user that link — "
+                   "it signs them in as this key's account (creating it if needed), no password")
+
+
 def _not_eligible(text: str, err: dict) -> BoostError:
     """403 ACCOUNT_NOT_ELIGIBLE: details is a 3-item checklist; act on the first failing item."""
     for d in err.get("details") or []:
         if isinstance(d, dict) and d.get("reason") not in ("OK", "NOT_CHECKED"):
             lines = [f"Blocked at {d.get('field')}: {d.get('reason')} — a new key will not help"]
+            if d.get("field") in _JUMP_LINK_FIELDS:
+                lines.append(_JUMP_LINK_HINT)
             if d.get("action"):
                 lines.append(str(d["action"]))
             if d.get("url"):

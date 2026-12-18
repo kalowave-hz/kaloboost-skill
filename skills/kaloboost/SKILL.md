@@ -14,7 +14,7 @@ description: >
   links, change events and webhooks — 达人建联、发私信/定向邀约、建联进度、取消建联、找达人（YouTube/Instagram/Shopee 按条件搜达人、筛选项）、邮件建联、达人聊天/站内信收发、
   合作状态、寄样/申样、审核申样、达人视频、联盟订单、佣金归因、店铺全量订单与超时预警、退货/退款/换货、商品详情（SKU 价格与库存）、
   平台活动（Campaign）报名资格与已报名活动、公开合作设置/免费样品规则/公开合作商品与佣金（含修改公开合作设置/样品规则、添加/移除商品）、
-  店铺经营数据（GMV、订单、流量）与商品/SKU 销售排行、生成绑店授权链接、事件推送.
+  店铺经营数据（GMV、订单、流量）与商品/SKU 销售排行、生成绑店授权链接、免登进 Kaloboost 网页绑店、事件推送.
   Runs via the bundled `boost` CLI (Python, zero install); use it even if the user never
   says "kaloboost".
 ---
@@ -84,6 +84,19 @@ other task details first; collect those after the shop is bound.
 - Ask only the operating country. Once you have it, run `boost shop-auth create --region <CC>`
   and send the link and `expires_at` in one short message, with a one-line reminder that only the
   shop owner (or someone allowed to authorize the shop) should open it.
+- If `boost shops` or `shop-auth create` answers `ACCOUNT_NOT_ELIGIBLE` with `kaloboost_account` or
+  `enterprise_subscription` failing (no Kaloboost account yet, or not on a paid Enterprise plan), don't
+  stop there: run `boost jump-link` once and send that link instead, in one short message. The user opens
+  it in their own browser and lands in Kaloboost signed in as this key's account (created on first use, no
+  password); a bind-shop window opens there when no shop is bound yet.
+  - The link **is a login to this account** for ~15 minutes and can be opened repeatedly: send it only to
+    the account owner in a private chat — never to a group chat, never to anyone else. Say it is valid until
+    `expires_at`. Within that time, resend the same link instead of making a new one (20 per hour at most).
+  - Tell them: if the page shows a different Kaloboost account (their browser was already signed in), sign
+    out and open the link again **before** binding — otherwise the shop is bound to the wrong account.
+  - After they say it's done, read `boost shops` back. If it still answers `ACCOUNT_NOT_ELIGIBLE`, the API
+    can't confirm the binding: follow the failing item it names (e.g. `enterprise_subscription` = this API
+    needs a paid Enterprise plan) and ask them to check the shop list on the website. Don't retry in a loop.
 - If the `tiktok-shop-login-binding` skill is installed, follow its customer binding entry
   instead: it also covers countries without an authorization link.
 - After the user says they are done, read `boost shops` back; only an ACTIVE + BOUND shop counts.
@@ -137,6 +150,7 @@ other task details first; collect those after the shop is bound.
 | `boost shop-order list` | all orders of a shop (not only affiliate): status, ship-by deadline, buyer paid; --from\|--updated-from --status (≤90 days) |
 | `boost shop-return list` | returns / refunds / replacements of a shop, seller to-dos and deadlines; --status --type --order (--limit 10-50) |
 | `boost shop-auth create` | authorization link for the shop owner: bind a new shop (--region) or re-authorize a bound one (--shop) |
+| `boost jump-link` | link that opens the Kaloboost website signed in as this key's account (account created on first use); for accounts the API won't serve yet (`ACCOUNT_NOT_ELIGIBLE`) — bind a shop there |
 | `boost coupon list` / `get <id>` | seller coupons of a shop: status, claim/redemption window, discount, usage; read-only (create in Seller Center) |
 | `boost promotion list` / `get <id>` | seller promotions of a shop: type, status, window, activity prices |
 | `boost product get <product_id>` | one product of a shop: title, status, category, package, attributes, SKUs (price, sellable stock) |
