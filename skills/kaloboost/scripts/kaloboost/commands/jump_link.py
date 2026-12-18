@@ -43,12 +43,14 @@ def create(cfg, opts, args):
     except BoostError as e:
         if str(e).startswith("RATE_LIMITED"):
             e.help_lines = [RATE_LIMIT_HINT]
-        elif e.kind == "network" and not e.help_lines:
+        elif e.kind == "network":
+            # the shared client's 5xx / timeout hints are about shops and TikTok — not this endpoint
             e.help_lines = ["Not retried automatically (a lost answer may still have made a link) — run it once "
                             "more after a few seconds; an unused link simply expires"]
         raise
-    data = env.get("data") or {}
-    if not data.get("url") or not data.get("expires_at"):
+    data = env.get("data")
+    if not isinstance(data, dict) or not all(
+            isinstance(data.get(k), str) and data[k].strip() for k in ("url", "expires_at")):
         raise BoostError("Kaloboost answered without a link (missing url / expires_at)", kind="api",
                          help_lines=["Retry once shortly; if it repeats, tell the user and stop"])
     if opts.get("json"):

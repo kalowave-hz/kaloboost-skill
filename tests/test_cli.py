@@ -399,11 +399,20 @@ def test_jump_link_is_never_resent_automatically(capsys, env, monkeypatch):
 
 
 def test_jump_link_without_url_is_an_error(capsys, env):
-    env.responses["/api/sso/kaloboost/jump-links"] = (201, {"data": {}, "request_id": "r"})
-    code, out = run(capsys, "jump-link")
-    assert code == 1 and "without a link" in out
+    for data in ({}, ["x"], "x", {"url": "https://x", "expires_at": " "}, {"url": None, "expires_at": "t"}):
+        env.responses["/api/sso/kaloboost/jump-links"] = (201, {"data": data, "request_id": "r"})
+        code, out = run(capsys, "jump-link")
+        assert code == 1 and "without a link" in out, data
     code, out = run(capsys, "jump-link", "--json")
     assert code == 1
+
+
+def test_jump_link_5xx_hint_is_about_this_link(capsys, env):
+    env.responses["/api/sso/kaloboost/jump-links"] = (
+        503, {"code": "UPSTREAM_UNAVAILABLE", "message": "service unavailable", "request_id": "r"},
+        {"Retry-After": "60"})
+    code, out = run(capsys, "jump-link")
+    assert code == 1 and "run it once more" in out and "TikTok" not in out and "shop" not in out.lower()
 
 
 def test_jump_link_listed_on_home_screen(capsys, env):
