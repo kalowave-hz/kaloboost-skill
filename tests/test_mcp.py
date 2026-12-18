@@ -200,6 +200,9 @@ def test_shop_order_tools(env):
             assert not tools["shop_auth_create"].annotations.destructive_hint
             assert not tools["jump_link"].annotations.read_only_hint
             assert not tools["jump_link"].annotations.destructive_hint
+            # MCP returns raw JSON, so the safety rules must live in the tool description
+            desc = tools["jump_link"].description
+            assert "account owner" in desc and "never to a group" in desc and "sign out" in desc
             result = await client.call_tool("shop_order_list", {"shop": "s", "status": "DELIVERED"})
             assert result.structured_content == {"data": {"data": [{"channel_order_id": "o1"}], "next_cursor": "c9"}}
             result = await client.call_tool("shop_auth_create", {"shop": "806"})

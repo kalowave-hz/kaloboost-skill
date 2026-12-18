@@ -12,9 +12,22 @@ import urllib.parse
 
 from .. import api, render
 from ..core import Command
+from ..errors import BoostError
 from . import common
 
 JUMP_LINKS_BASE = "/api/sso/kaloboost"
+
+# Shown in the MCP tool description too (MCP returns raw JSON, so the CLI's help lines never reach it).
+SUMMARY = (
+    "Link that opens the Kaloboost website signed in as this key's account, no password (account created on "
+    "first use) — for accounts the API won't serve yet (ACCOUNT_NOT_ELIGIBLE); the user binds a shop there. "
+    "It is a login credential for ~15 minutes and can be opened repeatedly: send it only to the account owner "
+    "in a private chat, never to a group; if their browser shows a different Kaloboost account, they sign out "
+    "and reopen it before binding"
+)
+
+RATE_LIMIT_HINT = ("At most 20 links per hour for this account — resend the link you already gave the user "
+                   "(valid until its expires_at) instead of making a new one")
 
 
 def _gateway_cfg(cfg):
@@ -24,8 +37,20 @@ def _gateway_cfg(cfg):
 
 
 def create(cfg, opts, args):
-    env = api.request(_gateway_cfg(cfg), "POST", "/jump-links")
+    try:
+        # never resent on a timeout / 5xx: a lost response may already have issued a valid login link
+        env = api.request(_gateway_cfg(cfg), "POST", "/jump-links", retry=False)
+    except BoostError as e:
+        if str(e).startswith("RATE_LIMITED"):
+            e.help_lines = [RATE_LIMIT_HINT]
+        elif e.kind == "network" and not e.help_lines:
+            e.help_lines = ["Not retried automatically (a lost answer may still have made a link) — run it once "
+                            "more after a few seconds; an unused link simply expires"]
+        raise
     data = env.get("data") or {}
+    if not data.get("url") or not data.get("expires_at"):
+        raise BoostError("Kaloboost answered without a link (missing url / expires_at)", kind="api",
+                         help_lines=["Retry once shortly; if it repeats, tell the user and stop"])
     if opts.get("json"):
         common.dump_json(data)
         return 0
@@ -36,11 +61,12 @@ def create(cfg, opts, args):
         "No shop bound yet: a bind-shop window opens on that page — they pick the market and authorize there. "
         "Shops already bound: they add more under shop management",
         "If the page shows a different Kaloboost account (the browser was already signed in), they sign out "
-        "and open the link again",
+        "and open the link again before binding — otherwise the shop lands in the wrong account",
         "Valid until expires_at and can be opened more than once until then; it signs in as this account, so "
-        "send it only to the account owner, never to a group chat",
-        "After they say the shop is bound, run `boost shops`. If it still answers ACCOUNT_NOT_ELIGIBLE, the "
-        "shop is bound on the website but this API needs a paid Enterprise plan — tell the user; don't loop",
+        "send it only to the account owner in a private chat, never to a group chat",
+        "After they say the shop is bound, run `boost shops`. If it answers ACCOUNT_NOT_ELIGIBLE, the API can't "
+        "confirm the binding: follow the failing item it names and ask the user to check the shop list on the "
+        "website; don't loop",
     ])
     return 0
 
@@ -48,8 +74,7 @@ def create(cfg, opts, args):
 COMMANDS = [
     Command(
         path="jump-link",
-        summary="Link that opens the Kaloboost website signed in as this key's account (bind a shop there; "
-                "for accounts the API won't serve yet)",
+        summary=SUMMARY,
         handler=create,
         examples=["boost jump-link"],
     ),

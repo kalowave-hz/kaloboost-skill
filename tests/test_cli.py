@@ -4,6 +4,7 @@ import json
 
 from conftest import err, page
 
+from kaloboost import api as api_mod
 from kaloboost.cli import main
 from kaloboost.commands import common
 from kaloboost.commands.order import merge_orders
@@ -356,6 +357,8 @@ def test_jump_link_calls_gateway_path_outside_openapi(capsys, env, monkeypatch):
     assert "https://open.kaloboost.com/api/sso/kaloboost/jump?jt=abc" in out
     assert "2026-12-18T08:25:00Z" in out
     assert "bind-shop window" in out and "never to a group chat" in out and "sign out" in out
+    # a 403 after binding can't be read as "bound but not paid"
+    assert "can't confirm the binding" in out and "bound on the website" not in out
     code, out = run(capsys, "jump-link", "--json")
     assert code == 0 and json.loads(out) == data
 
@@ -370,8 +373,42 @@ def test_jump_link_errors(capsys, env):
         {"Retry-After": "3000"})
     code, out = run(capsys, "jump-link")
     assert code == 1 and "RATE_LIMITED" in out
+    assert "20 links per hour" in out and "resend the link" in out and "page through" not in out
     # a long Retry-After is not slept through: one request, then the error
     assert len([r for r in env.requests if r[2] == {} and r[1].endswith("/jump-links")]) == 2
+
+
+def test_jump_link_is_never_resent_automatically(capsys, env, monkeypatch):
+    # a lost answer may already have made a valid login link: no automatic resend on 5xx or timeout
+    env.responses["/api/sso/kaloboost/jump-links"] = (
+        503, {"code": "UPSTREAM_UNAVAILABLE", "message": "service unavailable", "request_id": "r"})
+    code, out = run(capsys, "jump-link")
+    assert code == 1 and "UPSTREAM_UNAVAILABLE" in out
+    assert len(env.requests) == 1
+
+    calls = []
+
+    def timeout(url, data, headers, timeout, method):
+        calls.append(url)
+        raise api_mod._Retryable("timed out")
+
+    monkeypatch.setattr(api_mod, "_do_request", timeout)
+    code, out = run(capsys, "jump-link")
+    assert code == 1 and len(calls) == 1
+    assert "run it once more" in out
+
+
+def test_jump_link_without_url_is_an_error(capsys, env):
+    env.responses["/api/sso/kaloboost/jump-links"] = (201, {"data": {}, "request_id": "r"})
+    code, out = run(capsys, "jump-link")
+    assert code == 1 and "without a link" in out
+    code, out = run(capsys, "jump-link", "--json")
+    assert code == 1
+
+
+def test_jump_link_listed_on_home_screen(capsys, env):
+    code, out = run(capsys)
+    assert code == 0 and "boost jump-link" in out
 
 # --- writes ----------------------------------------------------------------------
 

@@ -86,12 +86,17 @@ other task details first; collect those after the shop is bound.
   shop owner (or someone allowed to authorize the shop) should open it.
 - If `boost shops` or `shop-auth create` answers `ACCOUNT_NOT_ELIGIBLE` with `kaloboost_account` or
   `enterprise_subscription` failing (no Kaloboost account yet, or not on a paid Enterprise plan), don't
-  stop there: run `boost jump-link` and send that link instead, in one short message. The user opens it
-  in their own browser and lands in Kaloboost signed in as this key's account (created on first use, no
-  password); a bind-shop window opens there when no shop is bound yet. Say the link is valid until
-  `expires_at` and is for them only. After they say it's done, read `boost shops` back — if it still
-  answers `ACCOUNT_NOT_ELIGIBLE`, the shop is bound on the website but this API needs a paid Enterprise
-  plan: tell them so instead of retrying.
+  stop there: run `boost jump-link` once and send that link instead, in one short message. The user opens
+  it in their own browser and lands in Kaloboost signed in as this key's account (created on first use, no
+  password); a bind-shop window opens there when no shop is bound yet.
+  - The link **is a login to this account** for ~15 minutes and can be opened repeatedly: send it only to
+    the account owner in a private chat — never to a group chat, never to anyone else. Say it is valid until
+    `expires_at`. Within that time, resend the same link instead of making a new one (20 per hour at most).
+  - Tell them: if the page shows a different Kaloboost account (their browser was already signed in), sign
+    out and open the link again **before** binding — otherwise the shop is bound to the wrong account.
+  - After they say it's done, read `boost shops` back. If it still answers `ACCOUNT_NOT_ELIGIBLE`, the API
+    can't confirm the binding: follow the failing item it names (e.g. `enterprise_subscription` = this API
+    needs a paid Enterprise plan) and ask them to check the shop list on the website. Don't retry in a loop.
 - If the `tiktok-shop-login-binding` skill is installed, follow its customer binding entry
   instead: it also covers countries without an authorization link.
 - After the user says they are done, read `boost shops` back; only an ACTIVE + BOUND shop counts.

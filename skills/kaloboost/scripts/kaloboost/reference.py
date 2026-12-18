@@ -81,6 +81,7 @@ COMMAND_TABLE = [
     ("boost shop-performance", "TikTok Shop Analytics: GMV, orders, buyers, traffic; --from --to (≤90 days, --to exclusive)"),
     ("boost product-performance|sku-performance", "product / SKU sales ranking (TikTok official numbers); --sort --status"),
     ("boost shop-auth create", "authorization link for the shop owner: new shop --region, re-authorize --shop"),
+    ("boost jump-link", "sign-in link to the Kaloboost website for ACCOUNT_NOT_ELIGIBLE accounts: bind a shop there"),
     ("boost attribution list", "affiliate attribution per order line; --creator --order --since"),
     ("boost attribution get <id>", "one attribution record: amounts, settlement"),
     ("boost event list", "change events (outreach, collab, sample, chat message); --types --since"),
