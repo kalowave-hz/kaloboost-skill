@@ -1,6 +1,6 @@
 """`boost jump-link` — a short-lived link that opens the Kaloboost website signed in as this key's account.
 
-For accounts the OpenAPI won't serve yet (no Kaloboost account, not on a paid Enterprise plan): the user
+For accounts the OpenAPI won't serve yet (no Kaloboost account, or a plan without API access): the user
 opens the link in their own browser, lands in Kaloboost without a password (an account is created on first
 use), and binds a shop there. Served by the Kalodata gateway itself, outside /openapi/v1.
 """

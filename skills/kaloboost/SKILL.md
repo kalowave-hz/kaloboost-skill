@@ -52,10 +52,12 @@ and don't retry the query. Walk the user through these steps and wait:
    *generate key*. No account yet? Register at https://www.kalodata.com/open-center/home first.
 2. **Save it** — `boost config set --key <API_KEY>` (stored in `~/.config/kalodata/config.toml`,
    mode 0600, shared with `kalo`), or set `KALODATA_API_KEY` in the environment.
-3. **Access** — data is scoped to the key's company, which needs a Kaloboost account with shops
-   bound in Kaloboost. `boost shops` lists what the key can see; an empty list or a
-   `COMPANY_NOT_BOUND` error means this company has no shop bound yet — see *No shop bound yet*
-   below.
+3. **Access** — data is scoped to the key's company, which needs a Kaloboost account on a plan that
+   includes API access. Shop features need a shop bound in Kaloboost; on plans other than paid
+   Enterprise, the features that take no `--shop` (creator lookup and profiles) also open only after
+   one is bound. `boost capabilities`, `boost shops` and `boost shop-auth create` work before any shop
+   is bound. `boost shops` lists what the key can see; an empty list or a `COMPANY_NOT_BOUND` error
+   means this company has no shop bound yet — see *No shop bound yet* below.
 
 **The API key is the only credential.** Never ask the user for a browser login, password,
 cookie, `localStorage` / `ssoAccessToken` or any other token, and don't try to sign in to the
@@ -85,8 +87,14 @@ other task details first; collect those after the shop is bound.
   and send the link and `expires_at` in one short message, with a one-line reminder that only the
   shop owner (or someone allowed to authorize the shop) should open it.
 - If `boost shops` or `shop-auth create` answers `ACCOUNT_NOT_ELIGIBLE` with `kaloboost_account` or
-  `enterprise_subscription` failing (no Kaloboost account yet, or not on a paid Enterprise plan), don't
-  stop there: run `boost jump-link` once and send that link instead, in one short message. The user opens
+  `enterprise_subscription` failing with `REQUIRED` (no Kaloboost account yet, or the company's plan
+  doesn't include API access — which plans do is set by Kaloboost and can change), pass on the `help:`
+  lines first: they say what the account or plan needs, and that someone whose organization already has
+  a Kaloboost company should join it by invitation instead of signing in directly (signing in directly
+  creates a separate trial company). If the user is setting up their own account, don't stop there: run
+  `boost jump-link` once and send that link, in one short message. With any other reason (`DISABLED`,
+  `CONTACT_SUPPORT`) there is nothing to bind or sign in to — follow the `help:` lines (Kaloboost
+  support) and don't send a link. The user opens
   it in their own browser and lands in Kaloboost signed in as this key's account (created on first use, no
   password); a bind-shop window opens there when no shop is bound yet.
   - The link **is a login to this account** for ~15 minutes and can be opened repeatedly: send it only to
@@ -95,14 +103,26 @@ other task details first; collect those after the shop is bound.
   - Tell them: if the page shows a different Kaloboost account (their browser was already signed in), sign
     out and open the link again **before** binding — otherwise the shop is bound to the wrong account.
   - After they say it's done, read `boost shops` back. If it still answers `ACCOUNT_NOT_ELIGIBLE`, the API
-    can't confirm the binding: follow the failing item it names (e.g. `enterprise_subscription` = this API
-    needs a paid Enterprise plan) and ask them to check the shop list on the website. Don't retry in a loop.
+    can't confirm the binding: follow the failing item it names (e.g. `enterprise_subscription` = the
+    company's plan doesn't include API access) and ask them to check the shop list on the website. Don't
+    retry in a loop.
 - If the `tiktok-shop-login-binding` skill is installed, follow its customer binding entry
   instead: it also covers countries without an authorization link.
 - After the user says they are done, read `boost shops` back; only an ACTIVE + BOUND shop counts.
   Then continue the original task.
 2. `boost capabilities` if a command answers `CAPABILITY_UNAVAILABLE` — features marked
    `PLANNED`/`UNAVAILABLE` are not open for this key; tell the user instead of retrying.
+3. A command can also answer `403 ACCOUNT_NOT_ELIGIBLE` naming **one feature** instead of the account
+   checklist. The key and the account are fine; follow the `help:` lines and don't retry:
+   - `PLAN_NOT_INCLUDED` — the company's plan doesn't include that feature (other features still work).
+     Tell the user; whether to change plan is their call.
+   - `SHOP_BINDING_REQUIRED` — on plans other than paid Enterprise, features that take no `--shop`
+     (creator lookup and profiles) open only after the company has bound a shop. Go to *No shop bound
+     yet* above and bind one: an authorization link (`boost shop-auth create`) when `shop_authorization`
+     is open in `boost capabilities`, otherwise on the Kaloboost website. Once `boost shops` lists the
+     shop, rerun the original command — no need to wait.
+
+   Both show as `UNAVAILABLE` in `boost capabilities` until fixed.
 
 ## Commands
 
@@ -570,7 +590,8 @@ don't mix them in one comparison).
 
 Capability `creator_search` (company-level; read-only). It is rolling out as a pilot: until it is
 open for the key every call answers 503 `CAPABILITY_UNAVAILABLE` — tell the user to ask Kaloboost to
-enable it, don't retry. TikTok creators are not searched here (use `boost creator resolve` / `get`).
+enable it, don't retry. When it is open but the company's plan doesn't include it, calls answer 403
+`ACCOUNT_NOT_ELIGIBLE` / `PLAN_NOT_INCLUDED` instead — tell the user it is not part of their plan. TikTok creators are not searched here (use `boost creator resolve` / `get`).
 
 - **Start with the values**: `boost youtube-creator filter-options` (countries, two-level content
   categories, follower interests / purchase intents, age groups, follower countries, contact channels,

@@ -222,12 +222,38 @@ _JUMP_LINK_HINT = ("To bind a shop or open Kaloboost now: run `boost jump-link` 
                    "it signs them in as this key's account (creating it if needed), no password")
 
 
+# 403 ACCOUNT_NOT_ELIGIBLE with a single item naming a capability: the account itself is fine, one feature is not
+# open to it. reason -> (what it means, what to do next).
+_CAPABILITY_BLOCKS = {
+    "PLAN_NOT_INCLUDED": (
+        "the company's current Kaloboost plan does not include this feature; other features still work",
+        "Don't retry. Tell the user this feature is not part of their plan; `boost capabilities` shows what this "
+        "account can use (features outside the plan show as UNAVAILABLE)",
+    ),
+    "SHOP_BINDING_REQUIRED": (
+        "this feature opens once the company has bound at least one shop, and it has none yet",
+        "Bind a shop first — see *No shop bound yet* in SKILL.md. If `boost capabilities` shows `shop_authorization` "
+        "as AVAILABLE/PILOT: ask the operating country, run `boost shop-auth create --region <CC>` and send that "
+        "link. Otherwise the shop is bound on the Kaloboost website (`boost jump-link` signs the account owner in — "
+        "it is a login, send it only to them in a private chat). Once `boost shops` lists the shop, rerun the "
+        "original command",
+    ),
+}
+
+
 def _not_eligible(text: str, err: dict) -> BoostError:
-    """403 ACCOUNT_NOT_ELIGIBLE: details is a 3-item checklist; act on the first failing item."""
+    """403 ACCOUNT_NOT_ELIGIBLE: details is a 3-item checklist (act on the first failing item), or a single
+    item naming one capability (PLAN_NOT_INCLUDED / SHOP_BINDING_REQUIRED)."""
     for d in err.get("details") or []:
         if isinstance(d, dict) and d.get("reason") not in ("OK", "NOT_CHECKED"):
-            lines = [f"Blocked at {d.get('field')}: {d.get('reason')} — a new key will not help"]
-            if d.get("field") in _JUMP_LINK_FIELDS:
+            block = _CAPABILITY_BLOCKS.get(str(d.get("reason")))
+            if block:
+                lines = [f"Blocked at {d.get('field')}: {d.get('reason')} — {block[0]}", block[1]]
+            else:
+                lines = [f"Blocked at {d.get('field')}: {d.get('reason')} — a new key will not help"]
+            # only REQUIRED is something the user can fix on the website; DISABLED / CONTACT_SUPPORT need
+            # Kaloboost support, and a sign-in link would contradict the server's own advice
+            if d.get("field") in _JUMP_LINK_FIELDS and d.get("reason") == "REQUIRED":
                 lines.append(_JUMP_LINK_HINT)
             if d.get("action"):
                 lines.append(str(d["action"]))
