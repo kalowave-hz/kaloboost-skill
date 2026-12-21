@@ -145,6 +145,18 @@ def test_upstream_error_is_tool_error(env):
     assert result.structured_content["kind"] == "auth"
 
 
+def test_per_feature_403_reaches_mcp_with_its_help(env):
+    # MCP gets no CLI output: the next step has to be in the structured `help`
+    env.responses["/creators:batchGet"] = err(
+        403, "ACCOUNT_NOT_ELIGIBLE", details=[{"field": "creator_profile", "reason": "SHOP_BINDING_REQUIRED"}])
+    result = call("creator_get", {"ids": ["c1", "c2"], "region": "US"})
+    assert result.is_error
+    assert result.structured_content["kind"] == "auth"
+    help_text = " ".join(result.structured_content["help"])
+    assert "SHOP_BINDING_REQUIRED" in help_text and "boost shop-auth create" in help_text
+    assert len(env.requests) == 1, "not retried"
+
+
 def test_concurrent_calls_keep_results_separate(env):
     env.responses["/shops"] = page([{"shop_id": "s1"}])
     env.responses["/capabilities"] = {"data": {"capabilities": {"outreach": "AVAILABLE"}}}

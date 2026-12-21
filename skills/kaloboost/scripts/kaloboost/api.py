@@ -232,9 +232,11 @@ _CAPABILITY_BLOCKS = {
     ),
     "SHOP_BINDING_REQUIRED": (
         "this feature opens once the company has bound at least one shop, and it has none yet",
-        "Bind a shop first — see *No shop bound yet* in SKILL.md: ask the operating country, run "
-        "`boost shop-auth create --region <CC>` and send the link (or `boost jump-link` to bind on the website). "
-        "After `boost shops` lists the shop, wait a minute and rerun the original command",
+        "Bind a shop first — see *No shop bound yet* in SKILL.md. If `boost capabilities` shows `shop_authorization` "
+        "as AVAILABLE/PILOT: ask the operating country, run `boost shop-auth create --region <CC>` and send that "
+        "link. Otherwise the shop is bound on the Kaloboost website (`boost jump-link` signs the account owner in — "
+        "it is a login, send it only to them in a private chat). Once `boost shops` lists the shop, rerun the "
+        "original command",
     ),
 }
 
@@ -249,7 +251,9 @@ def _not_eligible(text: str, err: dict) -> BoostError:
                 lines = [f"Blocked at {d.get('field')}: {d.get('reason')} — {block[0]}", block[1]]
             else:
                 lines = [f"Blocked at {d.get('field')}: {d.get('reason')} — a new key will not help"]
-            if d.get("field") in _JUMP_LINK_FIELDS:
+            # only REQUIRED is something the user can fix on the website; DISABLED / CONTACT_SUPPORT need
+            # Kaloboost support, and a sign-in link would contradict the server's own advice
+            if d.get("field") in _JUMP_LINK_FIELDS and d.get("reason") == "REQUIRED":
                 lines.append(_JUMP_LINK_HINT)
             if d.get("action"):
                 lines.append(str(d["action"]))

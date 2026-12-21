@@ -60,8 +60,10 @@ def shops(cfg, opts, args):
     hints = [
         "Pass a shop_id as --shop to outreach / collab / sample / order / event commands",
         "Save a default: `boost config set --shop <SHOP_ID>`",
-        "AFFILIATE_ATTRIBUTION missing on a US/ID/TH/MY/VN/PH/SG/JP shop = TikTok Shop Open API not authorized in "
-        "Kaloboost; SAMPLE_REVIEW can also be listed for shops without it, in any market — go by this list",
+        "A capability missing here: check `boost capabilities` first — features the company's plan doesn't include "
+        "are not listed for any shop. If it is open there, AFFILIATE_ATTRIBUTION missing on a "
+        "US/ID/TH/MY/VN/PH/SG/JP shop = TikTok Shop Open API not authorized in Kaloboost; SAMPLE_REVIEW can also "
+        "be listed for shops without it, in any market — go by this list",
     ]
     render.emit_help(common.page_hints(rows, cursor, pages, "boost shops", opts, hints))
     return 0

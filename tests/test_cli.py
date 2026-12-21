@@ -333,25 +333,57 @@ def test_account_not_eligible_follows_first_failing_item(capsys, env):
 
 def test_account_not_eligible_for_one_feature_says_what_to_do(capsys, env):
     # single-item shape: the account is fine, one capability is not open to it
-    details = [{"field": "creator_search", "reason": "PLAN_NOT_INCLUDED", "action": "Check which plans include it.",
-                "url": "https://boost.kalowave.com"}]
-    env.responses["/shops"] = err(403, "ACCOUNT_NOT_ELIGIBLE", details=details)
-    code, out = run(capsys, "shops")
-    assert code == 1
-    assert "Blocked at creator_search: PLAN_NOT_INCLUDED — the company's current Kaloboost plan does not include" in out
-    assert "boost capabilities" in out and "Don't retry" in out
-    assert "Check which plans include it." in out and "https://boost.kalowave.com" in out
-    assert "boost jump-link" not in out and "a new key will not help" not in out
+    full = {"field": "creator_search", "reason": "PLAN_NOT_INCLUDED", "action": "Check which plans include it.",
+            "url": "https://boost.kalowave.com"}
+    bare = {"field": "creator_search", "reason": "PLAN_NOT_INCLUDED"}
+    for detail in (full, bare):
+        env.responses["/youtube-creators:search"] = err(403, "ACCOUNT_NOT_ELIGIBLE", details=[detail])
+        code, out = run(capsys, "youtube-creator", "search", "--region", "US")
+        assert code == 1, out
+        assert "Blocked at creator_search: PLAN_NOT_INCLUDED — the company's current Kaloboost plan does not include" in out
+        assert "boost capabilities" in out and "Don't retry" in out
+        assert ("Check which plans include it." in out) == ("action" in detail)
+        assert ("https://boost.kalowave.com" in out) == ("url" in detail)
+        assert "boost jump-link" not in out and "a new key will not help" not in out
+    assert len(env.requests) == 2, "a 403 is never retried"
 
     # no shop bound yet: the next step is binding one, with or without the server's action text
     for detail in ({"field": "creator_profile", "reason": "SHOP_BINDING_REQUIRED", "action": "Bind a shop first."},
                    {"field": "creator_profile", "reason": "SHOP_BINDING_REQUIRED"}):
-        env.responses["/shops"] = err(403, "ACCOUNT_NOT_ELIGIBLE", details=[detail])
-        code, out = run(capsys, "shops")
-        assert code == 1
+        env.responses["/creators:batchGet"] = err(403, "ACCOUNT_NOT_ELIGIBLE", details=[detail])
+        code, out = run(capsys, "creator", "get", "c1", "c2", "--region", "US")
+        assert code == 1, out
         assert "Blocked at creator_profile: SHOP_BINDING_REQUIRED — this feature opens once the company has bound" in out
-        assert "boost shop-auth create --region" in out and "boost shops" in out
+        # an authorization link only when that capability is open; the sign-in link only for the account owner
+        assert "`shop_authorization`" in out and "boost shop-auth create --region" in out
+        assert "send it only to them in a private chat" in out
+        assert "boost shops" in out and "wait a minute" not in out
         assert ("Bind a shop first." in out) == ("action" in detail)
+
+
+def test_account_not_eligible_unknown_single_reason_keeps_the_generic_line(capsys, env):
+    env.responses["/shops"] = err(403, "ACCOUNT_NOT_ELIGIBLE",
+                                  details=[{"field": "creator_profile", "reason": "SOMETHING_NEW", "action": "Do X."}])
+    code, out = run(capsys, "shops")
+    assert code == 1 and "Blocked at creator_profile: SOMETHING_NEW — a new key will not help" in out and "Do X." in out
+    env.responses["/shops"] = err(403, "ACCOUNT_NOT_ELIGIBLE", details=[])
+    code, out = run(capsys, "shops")
+    assert code == 1 and "not eligible for Kaloboost OpenAPI yet" in out
+
+
+def test_account_not_eligible_disabled_account_gets_no_sign_in_link(capsys, env):
+    # the server says signing in again will not help; offering a sign-in link would contradict it
+    details = [
+        {"field": "kaloboost_account", "reason": "DISABLED", "action": "Signing in again will not help. Contact support.",
+         "url": "https://boost.kalowave.com", "requirement": "..."},
+        {"field": "enterprise_subscription", "reason": "NOT_CHECKED", "requirement": "..."},
+        {"field": "openapi_access", "reason": "NOT_CHECKED", "requirement": "..."},
+    ]
+    env.responses["/shops"] = err(403, "ACCOUNT_NOT_ELIGIBLE", details=details)
+    code, out = run(capsys, "shops")
+    assert code == 1
+    assert "Blocked at kaloboost_account: DISABLED" in out and "Contact support." in out
+    assert "boost jump-link" not in out
 
 
 def test_capabilities_help_mentions_the_403_for_unavailable(capsys, env):
