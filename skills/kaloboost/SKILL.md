@@ -85,7 +85,8 @@ other task details first; collect those after the shop is bound.
   and send the link and `expires_at` in one short message, with a one-line reminder that only the
   shop owner (or someone allowed to authorize the shop) should open it.
 - If `boost shops` or `shop-auth create` answers `ACCOUNT_NOT_ELIGIBLE` with `kaloboost_account` or
-  `enterprise_subscription` failing (no Kaloboost account yet, or not on a paid Enterprise plan), don't
+  `enterprise_subscription` failing (no Kaloboost account yet, or the company's plan doesn't include API
+  access — which plans do is set by Kaloboost and can change), don't
   stop there: run `boost jump-link` once and send that link instead, in one short message. The user opens
   it in their own browser and lands in Kaloboost signed in as this key's account (created on first use, no
   password); a bind-shop window opens there when no shop is bound yet.
@@ -95,14 +96,24 @@ other task details first; collect those after the shop is bound.
   - Tell them: if the page shows a different Kaloboost account (their browser was already signed in), sign
     out and open the link again **before** binding — otherwise the shop is bound to the wrong account.
   - After they say it's done, read `boost shops` back. If it still answers `ACCOUNT_NOT_ELIGIBLE`, the API
-    can't confirm the binding: follow the failing item it names (e.g. `enterprise_subscription` = this API
-    needs a paid Enterprise plan) and ask them to check the shop list on the website. Don't retry in a loop.
+    can't confirm the binding: follow the failing item it names (e.g. `enterprise_subscription` = the
+    company's plan doesn't include API access) and ask them to check the shop list on the website. Don't
+    retry in a loop.
 - If the `tiktok-shop-login-binding` skill is installed, follow its customer binding entry
   instead: it also covers countries without an authorization link.
 - After the user says they are done, read `boost shops` back; only an ACTIVE + BOUND shop counts.
   Then continue the original task.
 2. `boost capabilities` if a command answers `CAPABILITY_UNAVAILABLE` — features marked
    `PLANNED`/`UNAVAILABLE` are not open for this key; tell the user instead of retrying.
+3. A command can also answer `403 ACCOUNT_NOT_ELIGIBLE` naming **one feature** instead of the account
+   checklist. The key and the account are fine; follow the `help:` lines and don't retry:
+   - `PLAN_NOT_INCLUDED` — the company's plan doesn't include that feature (other features still work).
+     Tell the user; whether to change plan is their call.
+   - `SHOP_BINDING_REQUIRED` — on plans other than paid Enterprise, features that take no `--shop`
+     (creator lookup and profiles) open only after the company has bound a shop. Go to *No shop bound
+     yet* above, bind one, then rerun the original command.
+
+   Both show as `UNAVAILABLE` in `boost capabilities` until fixed.
 
 ## Commands
 

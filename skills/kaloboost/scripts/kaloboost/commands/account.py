@@ -27,7 +27,8 @@ def capabilities(cfg, opts, args):
         )
     render.emit_help(
         [
-            "AVAILABLE/PILOT can be called; PLANNED/UNAVAILABLE answer 503 — don't retry those",
+            "AVAILABLE/PILOT can be called; PLANNED/UNAVAILABLE can't — don't retry those (503, or 403 "
+            "ACCOUNT_NOT_ELIGIBLE when the plan doesn't include the feature or a shop must be bound first)",
             "Shop-level features (outreach, collab, sample, order) also depend on each shop: run `boost shops`",
         ]
     )

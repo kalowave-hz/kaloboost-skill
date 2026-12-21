@@ -331,6 +331,36 @@ def test_account_not_eligible_follows_first_failing_item(capsys, env):
 
 
 
+def test_account_not_eligible_for_one_feature_says_what_to_do(capsys, env):
+    # single-item shape: the account is fine, one capability is not open to it
+    details = [{"field": "creator_search", "reason": "PLAN_NOT_INCLUDED", "action": "Check which plans include it.",
+                "url": "https://boost.kalowave.com"}]
+    env.responses["/shops"] = err(403, "ACCOUNT_NOT_ELIGIBLE", details=details)
+    code, out = run(capsys, "shops")
+    assert code == 1
+    assert "Blocked at creator_search: PLAN_NOT_INCLUDED — the company's current Kaloboost plan does not include" in out
+    assert "boost capabilities" in out and "Don't retry" in out
+    assert "Check which plans include it." in out and "https://boost.kalowave.com" in out
+    assert "boost jump-link" not in out and "a new key will not help" not in out
+
+    # no shop bound yet: the next step is binding one, with or without the server's action text
+    for detail in ({"field": "creator_profile", "reason": "SHOP_BINDING_REQUIRED", "action": "Bind a shop first."},
+                   {"field": "creator_profile", "reason": "SHOP_BINDING_REQUIRED"}):
+        env.responses["/shops"] = err(403, "ACCOUNT_NOT_ELIGIBLE", details=[detail])
+        code, out = run(capsys, "shops")
+        assert code == 1
+        assert "Blocked at creator_profile: SHOP_BINDING_REQUIRED — this feature opens once the company has bound" in out
+        assert "boost shop-auth create --region" in out and "boost shops" in out
+        assert ("Bind a shop first." in out) == ("action" in detail)
+
+
+def test_capabilities_help_mentions_the_403_for_unavailable(capsys, env):
+    env.responses["/capabilities"] = {"data": {"capabilities": {"creator_profile": "UNAVAILABLE"}}, "request_id": "r"}
+    code, out = run(capsys, "capabilities")
+    assert code == 0 and "creator_profile,UNAVAILABLE,false" in out
+    assert "ACCOUNT_NOT_ELIGIBLE" in out and "shop must be bound first" in out
+
+
 def test_account_not_eligible_points_to_jump_link(capsys, env):
     for field in ("kaloboost_account", "enterprise_subscription"):
         details = [{"field": field, "reason": "REQUIRED", "action": "Sign in once.", "url": "https://boost.kalowave.com"}]
