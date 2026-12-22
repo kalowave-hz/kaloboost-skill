@@ -114,15 +114,18 @@ other task details first; collect those after the shop is bound.
    `PLANNED`/`UNAVAILABLE` are not open for this key; tell the user instead of retrying.
 3. A command can also answer `403 ACCOUNT_NOT_ELIGIBLE` naming **one feature** instead of the account
    checklist. The key and the account are fine; follow the `help:` lines and don't retry:
-   - `PLAN_NOT_INCLUDED` — the company's plan doesn't include that feature (other features still work).
-     Tell the user; whether to change plan is their call.
+   - `PLAN_NOT_INCLUDED` — the company's current plan doesn't include that feature (other features still
+     work). Tell the user clearly that calling these capabilities requires a **Kaloboost Enterprise plan**
+     (unless the server's `action` line specifies another plan); whether to upgrade is their call.
    - `SHOP_BINDING_REQUIRED` — on plans other than paid Enterprise, features that take no `--shop`
      (creator lookup and profiles) open only after the company has bound a shop. Go to *No shop bound
      yet* above and bind one: an authorization link (`boost shop-auth create`) when `shop_authorization`
      is open in `boost capabilities`, otherwise on the Kaloboost website. Once `boost shops` lists the
      shop, rerun the original command — no need to wait.
 
-   Both show as `UNAVAILABLE` in `boost capabilities` until fixed.
+   Both show as `UNAVAILABLE` in `boost capabilities` until fixed — when telling the user about
+   plan-gated `UNAVAILABLE` capabilities (such as outreach, chat, or collaborations), make sure to state
+   that a **Kaloboost Enterprise plan** is required to call them (don't confuse this with an unbound shop).
 
 ## Commands
 
@@ -591,7 +594,7 @@ don't mix them in one comparison).
 Capability `creator_search` (company-level; read-only). It is rolling out as a pilot: until it is
 open for the key every call answers 503 `CAPABILITY_UNAVAILABLE` — tell the user to ask Kaloboost to
 enable it, don't retry. When it is open but the company's plan doesn't include it, calls answer 403
-`ACCOUNT_NOT_ELIGIBLE` / `PLAN_NOT_INCLUDED` instead — tell the user it is not part of their plan. TikTok creators are not searched here (use `boost creator resolve` / `get`).
+`ACCOUNT_NOT_ELIGIBLE` / `PLAN_NOT_INCLUDED` instead — tell the user it requires a Kaloboost Enterprise plan to call. TikTok creators are not searched here (use `boost creator resolve` / `get`).
 
 - **Start with the values**: `boost youtube-creator filter-options` (countries, two-level content
   categories, follower interests / purchase intents, age groups, follower countries, contact channels,

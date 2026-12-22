@@ -156,6 +156,15 @@ def test_per_feature_403_reaches_mcp_with_its_help(env):
     assert "SHOP_BINDING_REQUIRED" in help_text and "boost shop-auth create" in help_text
     assert len(env.requests) == 1, "not retried"
 
+    env.responses["/youtube-creators:search"] = err(
+        403, "ACCOUNT_NOT_ELIGIBLE", details=[{"field": "creator_search", "reason": "PLAN_NOT_INCLUDED"}])
+    result = call("youtube_creator_search", {"region": "US"})
+    assert result.is_error
+    assert result.structured_content["kind"] == "auth"
+    help_text = " ".join(result.structured_content["help"])
+    assert "PLAN_NOT_INCLUDED" in help_text and "Kaloboost Enterprise plan" in help_text
+    assert len(env.requests) == 2, "not retried"
+
 
 def test_concurrent_calls_keep_results_separate(env):
     env.responses["/shops"] = page([{"shop_id": "s1"}])

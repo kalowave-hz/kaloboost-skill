@@ -149,7 +149,8 @@ _CHANNEL_HINTS = {
     "authorization — ask the merchant to re-authorize it in Kaloboost (`boost shop-auth create --shop <SHOP_ID>` "
     "gives the link); retry once authorization is back",
     "SHOP_NOT_IN_COMPANY": "The shop is no longer bound to this company — check `boost shops`",
-    "SUBSCRIPTION_PATH_DENIED": "The company's Kaloboost plan does not include outreach via API — contact Kaloboost",
+    "SUBSCRIPTION_PATH_DENIED": "The company's Kaloboost plan does not include outreach via API — a Kaloboost "
+    "Enterprise plan is required; contact Kaloboost",
     "PACKAGE_LIMIT_REACHED": "Outreach quota for this period is used up — send to fewer creators or wait for the next period",
     "NO_ELIGIBLE_RECIPIENTS": "Every creator was already invited (duplicates removed) — nothing to send; pick other creators",
     "PRODUCT_NOT_IN_SHOP": "A --products id does not belong to --shop",
@@ -226,8 +227,10 @@ _JUMP_LINK_HINT = ("To bind a shop or open Kaloboost now: run `boost jump-link` 
 # open to it. reason -> (what it means, what to do next).
 _CAPABILITY_BLOCKS = {
     "PLAN_NOT_INCLUDED": (
-        "the company's current Kaloboost plan does not include this feature; other features still work",
-        "Don't retry. Tell the user this feature is not part of their plan; `boost capabilities` shows what this "
+        "the company's current Kaloboost plan does not include this feature — a Kaloboost Enterprise plan is "
+        "required to call it; other features still work",
+        "Don't retry. Tell the user clearly that this feature requires a Kaloboost Enterprise plan to call "
+        "(unless the server's action line below specifies another plan); `boost capabilities` shows what this "
         "account can use (features outside the plan show as UNAVAILABLE)",
     ),
     "SHOP_BINDING_REQUIRED": (
