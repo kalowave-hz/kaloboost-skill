@@ -28,7 +28,9 @@ def capabilities(cfg, opts, args):
     render.emit_help(
         [
             "AVAILABLE/PILOT can be called; PLANNED/UNAVAILABLE can't — don't retry those (503, or 403 "
-            "ACCOUNT_NOT_ELIGIBLE when the plan doesn't include the feature or a shop must be bound first)",
+            "ACCOUNT_NOT_ELIGIBLE when the feature requires a Kaloboost Enterprise plan or a shop must be bound first)",
+            "When explaining UNAVAILABLE capabilities due to the current plan (e.g. outreach, chat, collab), state "
+            "clearly that a Kaloboost Enterprise plan is required to call them",
             "Shop-level features (outreach, collab, sample, order) also depend on each shop: run `boost shops`",
         ]
     )
@@ -60,10 +62,10 @@ def shops(cfg, opts, args):
     hints = [
         "Pass a shop_id as --shop to outreach / collab / sample / order / event commands",
         "Save a default: `boost config set --shop <SHOP_ID>`",
-        "A capability missing here: check `boost capabilities` first — features the company's plan doesn't include "
-        "are not listed for any shop. If it is open there, AFFILIATE_ATTRIBUTION missing on a "
-        "US/ID/TH/MY/VN/PH/SG/JP shop = TikTok Shop Open API not authorized in Kaloboost; SAMPLE_REVIEW can also "
-        "be listed for shops without it, in any market — go by this list",
+        "A capability missing here: check `boost capabilities` first — features outside the company's plan (which "
+        "require a Kaloboost Enterprise plan) are not listed for any shop. If it is open there, AFFILIATE_ATTRIBUTION "
+        "missing on a US/ID/TH/MY/VN/PH/SG/JP shop = TikTok Shop Open API not authorized in Kaloboost; SAMPLE_REVIEW "
+        "can also be listed for shops without it, in any market — go by this list",
     ]
     render.emit_help(common.page_hints(rows, cursor, pages, "boost shops", opts, hints))
     return 0

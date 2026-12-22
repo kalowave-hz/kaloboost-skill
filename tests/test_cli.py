@@ -341,11 +341,18 @@ def test_account_not_eligible_for_one_feature_says_what_to_do(capsys, env):
         code, out = run(capsys, "youtube-creator", "search", "--region", "US")
         assert code == 1, out
         assert "Blocked at creator_search: PLAN_NOT_INCLUDED — the company's current Kaloboost plan does not include" in out
+        assert "Kaloboost Enterprise plan" in out
         assert "boost capabilities" in out and "Don't retry" in out
         assert ("Check which plans include it." in out) == ("action" in detail)
         assert ("https://boost.kalowave.com" in out) == ("url" in detail)
         assert "boost jump-link" not in out and "a new key will not help" not in out
     assert len(env.requests) == 2, "a 403 is never retried"
+
+    # legacy outreach subscription path error also mentions Enterprise plan
+    env.responses["/outreach-tasks"] = err(403, "CHANNEL_NOT_AVAILABLE",
+                                           details=[{"field": "shop_id", "reason": "SUBSCRIPTION_PATH_DENIED"}])
+    code, out = run(capsys, "outreach", "list", "--shop", "s1")
+    assert code == 1 and "Kaloboost Enterprise plan" in out
 
     # no shop bound yet: the next step is binding one, with or without the server's action text
     for detail in ({"field": "creator_profile", "reason": "SHOP_BINDING_REQUIRED", "action": "Bind a shop first."},
@@ -391,6 +398,11 @@ def test_capabilities_help_mentions_the_403_for_unavailable(capsys, env):
     code, out = run(capsys, "capabilities")
     assert code == 0 and "creator_profile,UNAVAILABLE,false" in out
     assert "ACCOUNT_NOT_ELIGIBLE" in out and "shop must be bound first" in out
+    assert "Kaloboost Enterprise plan" in out
+
+    env.responses["/shops"] = page([{"shop_id": "s1", "shop_name": "Shop", "shop_region": "US", "capabilities": []}])
+    code, out = run(capsys, "shops")
+    assert code == 0 and "Kaloboost Enterprise plan" in out
 
 
 def test_account_not_eligible_points_to_jump_link(capsys, env):
