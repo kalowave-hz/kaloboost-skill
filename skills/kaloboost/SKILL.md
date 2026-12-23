@@ -190,7 +190,8 @@ other task details first; collect those after the shop is bound.
 | `boost webhook create\|update\|rotate-secret\|test\|replay` | `[write]` manage push endpoints |
 | `boost config` | show/set key (shared with kalo), default shop, endpoint |
 
-`content` and `sample_review` are open as `PILOT`. `attribution` and `creator changes` follow the
+`content` and `sample_review` are open (`AVAILABLE` and `PILOT` both mean callable — go by `boost
+capabilities`, not by the status name). `attribution` and `creator changes` follow the
 published API but may still answer `CAPABILITY_UNAVAILABLE` (`PLANNED` / `NOT_IMPLEMENTED`) — tell the
 user the feature isn't live yet; `boost capabilities` shows what this key has.
 
@@ -591,8 +592,8 @@ don't mix them in one comparison).
 
 ## Find creators on YouTube / Instagram / Shopee (company-scoped, no `--shop`)
 
-Capability `creator_search` (company-level; read-only). It is rolling out as a pilot: until it is
-open for the key every call answers 503 `CAPABILITY_UNAVAILABLE` — tell the user to ask Kaloboost to
+Capability `creator_search` (company-level; read-only). Where it is not open for the key yet (it is
+not open in every environment) every call answers 503 `CAPABILITY_UNAVAILABLE` — tell the user to ask Kaloboost to
 enable it, don't retry. When it is open but the company's plan doesn't include it, calls answer 403
 `ACCOUNT_NOT_ELIGIBLE` / `PLAN_NOT_INCLUDED` instead — tell the user it requires a Kaloboost Enterprise plan to call. TikTok creators are not searched here (use `boost creator resolve` / `get`).
 
