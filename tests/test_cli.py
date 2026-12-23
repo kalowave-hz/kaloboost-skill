@@ -306,9 +306,11 @@ def test_affiliate_not_authorized(capsys, env):
 
 
 def test_gateway_envelope_success_and_failure(capsys, env):
-    env.responses["/capabilities"] = {"success": True, "data": {"data": {"capabilities": {"outreach": "PILOT"}}, "request_id": "r"}}
+    env.responses["/capabilities"] = {"success": True, "data": {"data": {"capabilities": {
+        "outreach": "PILOT", "content": "AVAILABLE", "chat": "PLANNED"}}, "request_id": "r"}}
     code, out = run(capsys, "capabilities")
-    assert code == 0 and "outreach,PILOT,true" in out
+    # PILOT and AVAILABLE both mean callable
+    assert code == 0 and "outreach,PILOT,true" in out and "content,AVAILABLE,true" in out and "chat,PLANNED,false" in out
     env.responses["/shops"] = (401, {"success": False, "code": "401", "message": "invalid secret-key"})
     code, out = run(capsys, "shops")
     assert code == 1
