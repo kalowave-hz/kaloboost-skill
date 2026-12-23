@@ -423,8 +423,8 @@ def _translate_code(status: int, err: dict, request_id: str | None, retry_after:
         )
     if code == "CAPABILITY_UNAVAILABLE":
         if field == "creator_search":
-            hint = ("YouTube / Instagram / Shopee creator search is not open for this key yet (it is rolling out as a "
-                    "pilot) — tell the user to ask Kaloboost to enable `creator_search`; retrying won't help")
+            hint = ("YouTube / Instagram / Shopee creator search is not open for this key yet — tell the user to ask "
+                    "Kaloboost to enable `creator_search`; retrying won't help")
         elif field == "shop_id":
             hint = "Events are not enabled for this shop yet — ask Kaloboost to enable it; retrying won't help"
         elif reason == "NOT_IMPLEMENTED" and field == "content":
